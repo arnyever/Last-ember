@@ -15,11 +15,10 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-actio
 
 #hud{position:fixed;inset:0;pointer-events:none}
 .bar{position:relative;height:9px;background:#120d0acc;border:1px solid #f6ead655;overflow:hidden}
-.bar i{position:absolute;inset:0;transform-origin:0 50%}
+.bar i{will-change:transform;position:absolute;inset:0;transform-origin:0 50%}
 .bar .lag{background:#e9c46a}
 #mine{position:absolute;left:max(20px,env(safe-area-inset-left));top:16px;width:min(32vw,270px);display:grid;gap:5px}
-#hp{background:#b3262e}#st{background:#5f9a4c}
-#mine .bar:last-child{width:84%}
+#hp{background:#b3262e}
 #foe{position:absolute;left:50%;bottom:14px;width:min(44vw,430px);transform:translateX(-50%)}
 #foe b{display:block;font-size:17px;text-shadow:0 1px 3px #000;margin-bottom:3px}
 #bhp{background:#b3262e}
@@ -50,9 +49,6 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-actio
 #end{background:#140d0bb8;align-items:center;text-align:center}
 #pz{align-items:flex-start}
 #msg{position:absolute;left:0;right:0;top:13%;text-align:center;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s}
-#sbar.dry i{background:#c98a2e}
-#sbar.no{animation:no .3s}
-@keyframes no{25%{transform:translateX(-5px);border-color:#fff}75%{transform:translateX(5px);border-color:#fff}}
 #bJump{width:76px;height:76px;right:max(28px,env(safe-area-inset-right));bottom:188px}
 #list{overflow-y:auto;touch-action:pan-y;max-height:max(150px,calc(100vh - 220px));flex:0 1 auto}
 #list .row{touch-action:pan-y;flex:none}
@@ -79,7 +75,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-actio
 <body>
 <canvas id="c"></canvas>
 <div id="hud" hidden>
-  <div id="mine"><div class="bar"><i class="lag" id="hpl"></i><i id="hp"></i></div><div class="bar" id="sbar"><i id="st"></i></div></div>
+  <div id="mine"><div class="bar"><i class="lag" id="hpl"></i><i id="hp"></i></div></div>
   <button id="pause" aria-label="Pause"></button>
   <div id="msg"></div>
   <div id="base"></div><div id="knob"></div>

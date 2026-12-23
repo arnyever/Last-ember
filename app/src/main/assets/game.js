@@ -3,20 +3,17 @@
    Roll timing follows Elden Ring's light/medium roll, counted at 30 fps:
    13 invincible frames, then 8 recovery frames where you can be hit. */
 const FR = 1 / 30;
-const ROLL = { iframes: 13 * FR, recover: 8 * FR, dist: 4.4, cost: 22 };
-const STEP_BACK = { time: 0.45, dist: 2.1, cost: 14 };   // no direction held: a hop with no invincibility
-const JUMP = { v: 6.7, g: 17, cost: 16 };                // clears shockwaves, rays and low sweeps
-const PLUNGE = { dmg: 20, cost: 24 };                    // attack in the air
-/* Stamina: as in Elden Ring you may act with any amount above zero and go into debt.
-   At or below zero you cannot roll, jump, attack or sprint until it climbs back. */
-const REGEN = 45, REGEN_WAIT = .7, SPRINT_AGAIN = 30;
+const ROLL = { iframes: 13 * FR, recover: 8 * FR, dist: 4.4 };
+const STEP_BACK = { time: 0.45, dist: 2.1 };   // no direction held: a hop with no invincibility
+const JUMP = { v: 6.7, g: 17 };                // clears shockwaves, rays and low sweeps
+const PLUNGE = { dmg: 20 };                    // attack in the air
 const HOLD_TO_SPRINT = 0.26;                             // the roll fires when the button is released before this
 const BUFFER = 0.4;                                      // an early press is remembered this long
 const RUN = 4.5, SPRINT = 6.7, ARENA = 16;
 const SWINGS = [
-  { w: .19, a: .1, r: .36, p: ['right', 'left'], dmg: 10, cost: 18 },
-  { w: .17, a: .1, r: .36, p: ['left', 'right'], dmg: 10, cost: 18 },
-  { w: .27, a: .11, r: .5, p: ['up', 'down'], dmg: 16, cost: 24 },
+  { w: .19, a: .1, r: .36, p: ['right', 'left'], dmg: 10 },
+  { w: .17, a: .1, r: .36, p: ['left', 'right'], dmg: 10 },
+  { w: .27, a: .11, r: .5, p: ['up', 'down'], dmg: 16 },
 ];
 const FLASKS = 5, HEAL = 48;
 // Point blades along the swing instead of straight up.
@@ -102,15 +99,18 @@ const scene = new T.Scene(), cam = new T.PerspectiveCamera(52, 2, 0.1, 160);
 const hemi = new T.HemisphereLight(0xffffff, 0x443333, 1.5), sun = new T.DirectionalLight(0xffffff, 2.4);
 sun.position.set(-6, 9, 4); scene.add(hemi, sun);
 scene.fog = new T.Fog(0, 16, 75);
-let ratio = Math.min(window.devicePixelRatio || 1, 1.25);
+let ratio = Math.min(window.devicePixelRatio || 1, save.ratio || 1.2);
 function resize() {
   renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false);
   cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); restStick();
 }
 
-let arena;
+let arena, arenaFor;
 function buildArena(def) {
-  if (arena) { scene.remove(arena); arena.traverse(o => { if (o.geometry && o.userData.own) o.geometry.dispose(); }); }
+  sun.color.set(def.light);
+  if (arenaFor === def) return; // a retry reuses the scenery instead of building it again
+  arenaFor = def;
+  if (arena) { scene.remove(arena); arena.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && o.geometry !== BOX && o.geometry !== CONE) o.geometry.dispose(); }); }
   arena = new T.Group(); scene.add(arena);
   scene.fog.color.set(def.fog); sun.color.set(def.light); hemi.color.set(def.sky[0]).lerp(new T.Color(0xffffff), .5);
   let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -215,7 +215,7 @@ const lock = new T.Mesh(new T.CircleGeometry(.07, 12), new T.MeshBasicMaterial({
 lock.renderOrder = 9; scene.add(lock);
 
 /* ---------- Fighters ---------- */
-const player = { rig: makePlayer(), trail: [new Trail(0xffffff)] };
+const player = { rig: bake(makePlayer()), trail: [new Trail(0xffffff)] };
 scene.add(player.rig.root, player.rig.shadow, player.trail[0].m);
 player.rig.shadow.scale.setScalar(.45);
 let boss = null, bossIndex = 0, mode = 'home', camYaw = 0, shake = 0, freeze = 0, clock = 0, endT = 0;
@@ -223,18 +223,21 @@ const stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 }, rollBtn = { id: null, t: 0
 
 function startFight(i) {
   bossIndex = i; const def = BOSSES[i];
-  if (boss) { scene.remove(boss.rig.root, boss.rig.shadow); if (boss.ghost) scene.remove(boss.ghost.rig.root); boss.trail.forEach(t => scene.remove(t.m)); }
+  if (boss) { // free the old boss, or every retry leaves one behind in graphics memory
+    scene.remove(boss.rig.root, boss.rig.shadow); unbake(boss.rig); if (boss.ghost) { scene.remove(boss.ghost.rig.root); unbake(boss.ghost.rig); }
+    boss.trail.forEach(t => { scene.remove(t.m); t.m.geometry.dispose(); t.m.material.dispose(); });
+  }
   buildArena(def);
-  const rig = def.make();
+  const rig = bake(def.make());
   boss = { def, rig, x: 0, z: 5, y: 0, yaw: Math.PI, hp: def.hp, lag: def.hp, st: 'rest', t: 1.5, poise: 0, two: false, last: '', walk: 0, amp: 0, side: 1, flash: 0,
     trail: rig.weapons.map(() => new Trail(def.trail || 0xffffff)), ghost: null, hist: [], orbit: 0 };
   if (def.echo) { boss.ghost = { rig: def.make(true), hit: null }; scene.add(boss.ghost.rig.root); boss.ghost.rig.root.visible = false; }
   scene.add(rig.root, rig.shadow); boss.trail.forEach(t => scene.add(t.m)); rig.shadow.scale.setScalar(rig.shadowSize);
-  Object.assign(player, { x: 0, z: -5, yaw: 0, hp: 100, lag: 100, sta: 100, staWait: 0, st: 'move', t: 0, inv: 0, combo: 0, buf: null, bufT: 0, flasks: FLASKS, walk: 0, amp: 0, hit: false, dx: 0, dz: 0, y: 0, vy: 0, winded: false, slow: 1, spoke: 0 });
+  Object.assign(player, { x: 0, z: -5, yaw: 0, hp: 100, lag: 100, st: 'move', t: 0, inv: 0, combo: 0, buf: null, bufT: 0, flasks: FLASKS, walk: 0, amp: 0, hit: false, dx: 0, dz: 0, y: 0, vy: 0, slow: 1 });
   player.rig.mug.visible = false; player.rig.root.visible = true;
   player.rig.cur = {}; for (const n in player.rig.j) if (player.rig.j[n].rotation) player.rig.j[n].rotation.set(0, 0, 0);
   $('msg').style.opacity = 0;
-  bits.forEach(b => { b.t = 0; }); clearHazards(); cans.forEach(c => { c.live = c.m.visible = false; }); $('sbar').classList.remove('dry', 'no'); camYaw = 0; shake = freeze = 0; endT = 0; mode = 'fight';
+  bits.forEach(b => { b.t = 0; }); clearHazards(); cans.forEach(c => { c.live = c.m.visible = false; }); camYaw = 0; shake = freeze = 0; endT = 0; mode = 'fight';
   $('bn').textContent = def.name; $('fl').textContent = FLASKS; $('bHeal').classList.remove('out');
   for (const id of ['home', 'pz', 'end', 'talk', 'book']) $(id).hidden = true; $('hud').hidden = false;
   clearInput(); last = 0; wake();
@@ -243,39 +246,33 @@ function startFight(i) {
 const distTo = () => Math.hypot(player.x - boss.x, player.z - boss.z);
 const toBoss = () => Math.atan2(boss.x - player.x, boss.z - player.z);
 
-function queue(a) { player.denied = false; player.buf = a; player.bufT = BUFFER; }
-function spend(n) {
-  const p = player; p.sta -= n; p.staWait = REGEN_WAIT;
-  if (p.sta <= 0 && !p.winded) { p.winded = true; $('sbar').classList.add('dry'); snd.empty(); if (clock - p.spoke > 14) { p.spoke = clock; bark('a', pick(ARNY_EMPTY)); } }
-}
+function queue(a) { player.buf = a; player.bufT = BUFFER; }
 const pick = l => l[Math.floor(Math.random() * l.length)];
 function beginJump() {
   const p = player, m = Math.hypot(stick.x, stick.y), a = camYaw + Math.atan2(-stick.x, stick.y), v = m > .2 ? (sprinting() ? SPRINT : RUN * Math.min(1, m)) : 0;
-  p.st = 'jump'; p.t = 0; p.combo = 0; p.vy = JUMP.v; p.dx = Math.sin(a) * v; p.dz = Math.cos(a) * v; spend(JUMP.cost); snd.jump(); burst(p.x, .1, p.z, 3, boss.def.stone, 1.2);
+  p.st = 'jump'; p.t = 0; p.combo = 0; p.vy = JUMP.v; p.dx = Math.sin(a) * v; p.dz = Math.cos(a) * v; snd.jump(); burst(p.x, .1, p.z, 3, boss.def.stone, 1.2);
 }
-const sprinting = () => rollBtn.down && rollBtn.t > HOLD_TO_SPRINT && Math.hypot(stick.x, stick.y) > .3 && !player.winded;
+const sprinting = () => rollBtn.down && rollBtn.t > HOLD_TO_SPRINT && Math.hypot(stick.x, stick.y) > .3;
 
 function beginRoll() {
   const p = player, m = Math.hypot(stick.x, stick.y);
   p.t = 0; p.combo = 0;
   if (m > .25) { // direction is read once, relative to the camera, and cannot change mid-roll
     const a = camYaw + Math.atan2(-stick.x, stick.y);
-    p.st = 'roll'; p.dx = Math.sin(a); p.dz = Math.cos(a); p.yaw = a; p.inv = ROLL.iframes; spend(ROLL.cost);
+    p.st = 'roll'; p.dx = Math.sin(a); p.dz = Math.cos(a); p.yaw = a; p.inv = ROLL.iframes;
   } else {
-    const a = toBoss(); p.st = 'hop'; p.dx = -Math.sin(a); p.dz = -Math.cos(a); p.yaw = a; spend(STEP_BACK.cost);
+    const a = toBoss(); p.st = 'hop'; p.dx = -Math.sin(a); p.dz = -Math.cos(a); p.yaw = a;
   }
   snd.roll(); burst(p.x, .1, p.z, 4, BOSSES[bossIndex].stone, 1.4);
 }
 function beginSwing() {
-  const p = player; p.st = 'swing'; p.t = 0; p.hit = false; p.sw = SWINGS[p.combo % 3]; p.combo++; spend(p.sw.cost); p.whoosh = false;
+  const p = player; p.st = 'swing'; p.t = 0; p.hit = false; p.sw = SWINGS[p.combo % 3]; p.combo++; p.whoosh = false;
 }
 function beginDrink() { const p = player; if (!p.flasks) return; p.st = 'drink'; p.t = 0; p.drank = p.tossed = false; snd.crack();
   if (p.flasks === FLASKS && boss.st !== 'stun') later(.9, () => { if (player.st !== 'dead' && boss.st !== 'dead') bark('b', pick(CAN_REMARKS)); }); else if (Math.random() < .6) bark('a', pick(ARNY_DRINKS)); boss.greed = true; }
-function act() { // start whatever is buffered, if stamina is above zero
+function act() { // start whatever is buffered
   const p = player; if (!p.buf) return false;
   const b = p.buf;
-  if (b !== 'drink' && p.sta <= 0) { if (!p.denied) { p.denied = true; snd.empty(); $('sbar').classList.remove('no'); void $('sbar').offsetWidth; $('sbar').classList.add('no'); } return false; }
-  p.denied = false;
   p.buf = null;
   if (b === 'roll') beginRoll(); else if (b === 'swing') beginSwing(); else if (b === 'jump') beginJump(); else beginDrink();
   return true;
@@ -286,7 +283,7 @@ function hurtPlayer(dmg, fx, fz) {
   if (p.inv > 0 || p.st === 'dead') return false;
   p.hp -= dmg * (boss.def.power || 1); p.st = 'hurt'; p.t = 0; p.inv = .5; p.combo = 0; p.buf = null;
   const d = Math.hypot(p.x - fx, p.z - fz) || 1; p.dx = (p.x - fx) / d; p.dz = (p.z - fz) / d;
-  shake = .35; freeze = .06; snd.hurt(); buzz(60); burst(p.x, 1.1, p.z, 9, 0xc2262e, 2.6);
+  shake = .35; freeze = .035; snd.hurt(); buzz(60); burst(p.x, 1.1, p.z, 9, 0xc2262e, 2.6);
   if (p.hp <= 0) { p.hp = 0; p.st = 'dead'; endT = 2.2; snd.end(); }
   return true;
 }
@@ -295,24 +292,21 @@ function stepPlayer(dt) {
   const p = player, px = p.x, pz = p.z, r = p.rig, m = Math.min(1, Math.hypot(stick.x, stick.y));
   p.t += dt; p.inv = Math.max(0, p.inv - dt);
   if (p.buf && (p.bufT -= dt) <= 0) p.buf = null;
-  if (p.staWait > 0) p.staWait -= dt; else if (p.st !== 'swing') p.sta = Math.min(100, p.sta + REGEN * dt * (p.st === 'drink' ? .5 : 1));
-  if (p.winded && p.sta > SPRINT_AGAIN) { p.winded = false; $('sbar').classList.remove('dry'); }
   let speed = 0, spin = 0;
   if (rollBtn.down) rollBtn.t += dt;
 
   if (p.st === 'move') {
     if (!act()) {
-      const run = sprinting(), puffed = p.winded ? .72 : 1;
+      const run = sprinting();
       if (m > .12) {
-        const a = camYaw + Math.atan2(-stick.x, stick.y); speed = (run ? SPRINT : RUN * m * puffed) * p.slow;
+        const a = camYaw + Math.atan2(-stick.x, stick.y); speed = (run ? SPRINT : RUN * m) * p.slow;
         p.x += Math.sin(a) * speed * dt; p.z += Math.cos(a) * speed * dt;
         // Running turns the body; jogging strafes while facing the boss
         const face = run ? a : toBoss() + wrap(a - toBoss()) * .35;
         p.yaw += wrap(face - p.yaw) * damp(14, dt);
-        if (run) spend(17 * dt);
       } else p.yaw += wrap(toBoss() - p.yaw) * damp(12, dt);
       if (p.t > .5) p.combo = 0;
-      r.pose(p.sta <= 0 || p.winded && m < .12 ? P.tired : P.idle, 12);
+      r.pose(P.idle, 12);
     }
   }
   if (p.st === 'roll') {
@@ -350,7 +344,7 @@ function stepPlayer(dt) {
     p.yaw += wrap(toBoss() - p.yaw) * damp(10, dt);
     if (p.st === 'jump') {
       r.pose(P.leapUp, 14);
-      if (p.buf === 'swing' && p.sta > 0 && p.y > .25) { p.buf = null; p.st = 'plunge'; p.air = 0; p.hit = false; spend(PLUNGE.cost); snd.swing(); const d = distTo() - boss.rig.r; if (d < 4) { const v = clamp((d - .8) / .4, 0, 7), a = toBoss(); p.dx = Math.sin(a) * v; p.dz = Math.cos(a) * v; } }
+      if (p.buf === 'swing' && p.y > .25) { p.buf = null; p.st = 'plunge'; p.air = 0; p.hit = false; snd.swing(); const d = distTo() - boss.rig.r; if (d < 4) { const v = clamp((d - .8) / .4, 0, 7), a = toBoss(); p.dx = Math.sin(a) * v; p.dz = Math.cos(a) * v; } }
     } else {
       p.air += dt; r.pose(p.air < .1 ? P.up : P.down, 30);
       if (!p.hit && p.air > .08 && distTo() - boss.rig.r < 1.9 && boss.y - p.y < 1.45 && boss.st !== 'dead') { p.hit = true; hitBoss(PLUNGE.dmg, 2); }
@@ -398,10 +392,10 @@ function sway(r, speed, dt) {
 function hitBoss(dmg, weight = 1) {
   const b = boss, down = b.st === 'stun';
   if (b.st === 'atk' && b.s.guard && b.t > b.s.w * .6) { // struck a raised guard: he answers
-    snd.clang(); buzz(40); freeze = .09; shake = .2; const a = toBoss(); burst(b.x - Math.sin(a) * .7, 1.4, b.z - Math.cos(a) * .7, 12, 0xffffff, 3.4);
-    spend(12); b.mv = b.def.counter; beginStrike(0); return;
+    snd.clang(); buzz(40); freeze = .05; shake = .2; const a = toBoss(); burst(b.x - Math.sin(a) * .7, 1.4, b.z - Math.cos(a) * .7, 12, 0xffffff, 3.4);
+    b.mv = b.def.counter; beginStrike(0); return;
   }
-  b.hp -= down ? dmg * 1.5 : dmg; b.lagWait = .6; freeze = .045; shake = Math.max(shake, .1); snd.hit(); buzz(18);
+  b.hp -= down ? dmg * 1.5 : dmg; b.lagWait = .6; freeze = .02; shake = Math.max(shake, .1); snd.hit(); buzz(18);
   const a = toBoss(); burst(b.x - Math.sin(a) * b.rig.r * .7, 1.25, b.z - Math.cos(a) * b.rig.r * .7, 7, 0xffe0a8, 2.6);
   if (b.hp <= 0) {
     b.hp = 0; b.st = 'dead'; b.t = 0; endT = 1.9; freeze = .22; snd.quake(); snd.end(); buzz(120);
@@ -491,10 +485,11 @@ function stepBoss(dt) {
   if (b.ghost) stepGhost(dt, trail);
 }
 function stepGhost(dt, live) { // his past self repeats everything, one breath later
-  const b = boss, g = b.ghost, n = Math.round(b.def.echo * 60);
-  b.hist.push({ x: b.x, y: b.y, z: b.z, yaw: b.yaw, cur: Object.assign({}, b.rig.cur), s: live ? b.s : null, hot: b.st === 'atk' });
-  if (b.hist.length <= n) return;
-  const h = b.hist.shift(), r = g.rig; r.root.visible = b.st !== 'dead' && (h.hot || Math.hypot(h.x - b.x, h.z - b.z) > .5);
+  const b = boss, g = b.ghost, now = (b.age = (b.age || 0) + dt);
+  b.hist.push({ at: now, x: b.x, y: b.y, z: b.z, yaw: b.yaw, cur: Object.assign({}, b.rig.cur), s: live ? b.s : null, hot: b.st === 'atk' });
+  if (b.hist[0].at > now - b.def.echo) return;
+  let h; while (b.hist.length && b.hist[0].at <= now - b.def.echo) h = b.hist.shift();
+  const r = g.rig; r.root.visible = b.st !== 'dead' && (h.hot || Math.hypot(h.x - b.x, h.z - b.z) > .5);
   r.root.position.set(h.x, h.y, h.z); r.root.rotation.y = h.yaw; r.cur = h.cur; r.target = h.cur; r.update(dt);
   if (!h.s) g.hit = null; else if (b.st !== 'dead' && g.hit !== h.s) { if (g.was !== h.s) { snd.foe(); } if (lands(h.s, h) && hurtPlayer(h.s.dmg * .7, h.x, h.z)) g.hit = h.s; }
   g.was = h.s;
@@ -632,24 +627,37 @@ function draw(dt) {
   }
   bitMesh.instanceMatrix.needsUpdate = true;
   renderer.render(scene, cam);
-  bar('hp', player.hp / 100); bar('hpl', player.lag / 100); bar('st', player.sta / 100); bar('bhp', boss.hp / boss.def.hp); bar('bhl', boss.lag / boss.def.hp);
+  bar('hp', player.hp / 100); bar('hpl', player.lag / 100); bar('bhp', boss.hp / boss.def.hp); bar('bhl', boss.lag / boss.def.hp);
 }
-let last = 0, due = 0, acc = 0, raf = 0, slow = 0;
-function wake() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
+/* Frame pacing. The game advances by exactly the time each picture stays on screen, one step per picture.
+   (A fixed 60-per-second step drifts against the screen and shows as stutter.) `vsync` is the measured
+   screen interval; we draw on every nth refresh so the rhythm is even on 60, 90, 120 and 144 Hz. */
+let last = 0, raf = 0, slow = 0, tick = 0, prevTick = 0, vsync = 1 / 60;
+function wake() { if (!raf) { last = 0; tick = 0; prevTick = 0; slow = 0; raf = requestAnimationFrame(frame); } }
+const every = fps => Math.max(1, Math.round(1 / (fps * vsync) - .2));
+function pace(now) { // returns the time step to play, or 0 to skip this refresh
+  const gap = (now - prevTick) / 1000; if (prevTick && gap > .004 && gap < .021) vsync += (gap - vsync) * .06; prevTick = now;
+  const n = every(mode === 'talk' ? 30 : save.fps); if (++tick < n) return 0; tick = 0;
+  const raw = last ? (now - last) / 1000 : n * vsync, ideal = n * vsync; last = now;
+  const late = Math.max(1, Math.round(raw / vsync)); // a missed refresh is made up in whole refreshes
+  slow = Math.max(0, slow + (raw > ideal * 1.4 ? 1 : -.12)); return Math.min(.07, late * vsync);
+}
 function frame(now) {
   raf = 0;
   if (mode !== 'fight' && mode !== 'talk') return; // menus and pause draw nothing at all
   raf = requestAnimationFrame(frame);
-  const gap = 1000 / (mode === 'talk' ? 30 : save.fps);              // also caps 90/120 Hz screens
-  if (now < due - 3) return;
-  due = Math.max(now - gap, due) + gap;
-  const dt = last ? Math.min(.1, (now - last) / 1000) : 1 / 60; last = now;
+  const dt = pace(now); if (!dt) return;
   if (mode === 'talk') { talkStep(dt); if (mode === 'talk') draw(dt); return; }
-  acc += dt;
-  while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; if (mode !== 'fight') break; }
+  const n = Math.ceil(dt / .0185); for (let i = 0; i < n && mode === 'fight'; i++) step(dt / n);
   draw(dt);
-  slow += dt > 1.45 / save.fps ? 1 : -.25; slow = Math.max(0, slow);
-  if (slow > 70 && ratio > .8) { ratio = Math.max(.8, ratio - .2); slow = 0; resize(); } // struggling phone: drop resolution
+  if (slow > 24 && ratio > .7) { ratio = Math.max(.7, ratio - .15); slow = 0; save.ratio = ratio; store(); resize(); } // struggling phone: drop resolution and remember it
+}
+/* Draw every effect once behind the menu, so nothing has to be compiled mid-fight. */
+let warm = false;
+function warmUp() {
+  if (warm) return; warm = true; const hidden = [], bound = [];
+  scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } if (o.isMesh && o.frustumCulled) { bound.push(o); o.frustumCulled = false; } });
+  renderer.render(scene, cam); hidden.forEach(o => { o.visible = false; }); bound.forEach(o => { o.frustumCulled = true; });
 }
 
 /* ---------- Menus ---------- */
@@ -685,8 +693,8 @@ function talkStep(dt) {
     }
     if (moved) showLine();
   }
-  const mine = c.who === 'a', nod = busy ? Math.sin(clock * (mine ? 13 : 5)) * (mine ? .1 : .035) : 0;
-  A.pose(mine ? P.bro : P.idle, 7); B.pose(boss.st === 'dead' ? S.kneel : S[boss.def.idle || 'idle'], 6); A.mug.visible = mine; A.mug.rotation.x = 2.9; A.mug.position.y = -.16;
+  const mine = c.who === 'a', nod = busy ? Math.sin(clock * (mine ? 7 : 5)) * (mine ? .045 : .035) : 0;
+  A.pose(mine ? P.bro : P.idle, 7); B.pose(boss.st === 'dead' ? S.kneel : S[boss.def.idle || 'idle'], 6); A.mug.visible = mine; A.mug.rotation.x = 1.95; A.mug.position.y = -.06;
   A.update(dt); B.update(dt); sway(A, 0, dt); sway(B, 0, dt); (mine ? A : B).j.head.rotation.x += c.who === 'n' ? 0 : nod;
   if (boss.def.hover && boss.st !== 'dead') { boss.y = .5 + Math.sin(clock * 2) * .1; B.root.position.y = boss.y; }
 }
@@ -722,7 +730,7 @@ function poster() { // one still picture behind the menu
   for (const [o, p] of [[boss, boss.rig.beast ? Q.rear : P.right], [player, P.idle]]) {
     o.rig.pose(p, 99); for (let k = 0; k < 5; k++) o.rig.update(.1); o.rig.root.position.set(o.x, 0, o.z); o.rig.root.rotation.y = o.yaw; o.rig.shadow.position.set(o.x, .1, o.z); sway(o.rig, 3, 0);
   }
-  lock.visible = false; sun.position.set(4, 7, -6); { const k = Math.max(0, boss.rig.eye - 3); cam.position.set(2.2, 1.5 + k * .3, -7.2 - k * 1.4); cam.lookAt(-1.5, 1.7 + k * .3, 2); } bitMesh.visible = false; renderer.render(scene, cam); bitMesh.visible = true;
+  warmUp(); lock.visible = false; sun.position.set(4, 7, -6); { const k = Math.max(0, boss.rig.eye - 3); cam.position.set(2.2, 1.5 + k * .3, -7.2 - k * 1.4); cam.lookAt(-1.5, 1.7 + k * .3, 2); } bitMesh.visible = false; renderer.render(scene, cam); bitMesh.visible = true;
 }
 function finish() {
   const won = boss.st === 'dead' && player.st !== 'dead', L = LORE[boss.def.id];
@@ -734,7 +742,7 @@ function finish() {
   }
   mode = 'end'; const more = won && bossIndex + 1 < BOSSES.length;
   $('hud').hidden = true; $('end').hidden = false; $('eT').textContent = won ? (more ? 'Keeper felled' : 'Morning') : 'You died'; $('eT').style.color = won ? '#f2cf87' : '#e0525a';
-  $('eP').textContent = won ? (more ? `The fire takes back ${L.gave}. New page in the Chronicle.` : 'The sun is up. The party is going great.') : `${boss.def.name}: "${L.kill}"`; $('eR').textContent = won ? '' : `Arny: "${pick(ARNY_DEATHS)}"`;
+  $('eP').textContent = won ? (more ? `The fire takes back ${L.gave}. New page in the Chronicle.` : 'The sun is up. Nobody has asked him to leave.') : `${boss.def.name}: "${L.kill}"`; $('eR').textContent = won ? '' : `Arny: "${pick(ARNY_DEATHS)}"`;
   $('eA').textContent = more ? 'Next keeper' : 'Fight again';
   $('eA').onclick = () => { if (more) enter(bossIndex + 1); else startFight(bossIndex); }; // a retry goes straight back in
 }

@@ -17,6 +17,12 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         WindowManager.LayoutParams p = getWindow().getAttributes();
         p.preferredRefreshRate = 60f; // no 120 Hz: less heat, and the game runs at 60 anyway
+        // Ask for the 60 Hz mode at the current resolution outright; some phones ignore the hint above.
+        android.view.Display display = getWindowManager().getDefaultDisplay();
+        android.view.Display.Mode now = display.getMode();
+        for (android.view.Display.Mode m : display.getSupportedModes())
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && Math.abs(m.getRefreshRate() - 60f) < 1f)
+                p.preferredDisplayModeId = m.getModeId();
         if (android.os.Build.VERSION.SDK_INT >= 28)
             p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setAttributes(p);

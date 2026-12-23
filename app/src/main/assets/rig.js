@@ -220,7 +220,7 @@ function makeBell() {
 function makeArcher() {
   const r = humanoid({
     scale: 1.25, cloth: 0x2f5a44, armor: 0x6f4b2f, trim: 0xd7c48a, skin: 0xcaa07a, cape: 0x1f4233,
-    head(h) { part(h, CONE, 0x1f4233, 0.38, 0.46, 0.4, 0, 0.27, -0.04); for (const d of [-1, 1]) { part(h, BOX, 0x2a1a12, 0.045, 0.03, 0.02, d * 0.055, 0.15, 0.13); part(h, BOX, 0x9a3a1e, 0.07, 0.46, 0.08, d * 0.135, -0.05, 0.06); } part(h, BOX, 0x9a3a1e, 0.23, 0.06, 0.05, 0, 0.25, 0.115); },
+    head(h) { part(h, CONE, 0x1f4233, 0.38, 0.46, 0.4, 0, 0.27, -0.04); for (const d of [-1, 1]) { part(h, BOX, 0x2a1a12, 0.045, 0.03, 0.02, d * 0.055, 0.15, 0.13); part(h, BOX, 0x9a3a1e, 0.07, 0.46, 0.08, d * 0.135, -0.05, -0.05); } part(h, BOX, 0x9a3a1e, 0.23, 0.06, 0.05, 0, 0.25, 0.115); },
     weapon(j) {
       const b = joint(j.lH, 0, 0, 0.05); // the bow
       for (const d of [-1, 1]) { const l = part(b, BOX, 0xd7c48a, 0.04, 0.05, 0.62, 0, -0.04, d * 0.3); l.rotation.x = d * 0.35; }
@@ -237,7 +237,7 @@ function makeAun(ghost) {
     head(h) { part(h, CONE, c(0xe5b85c), 0.34, 0.28, 0.34, 0, 0.36, 0).rotation.x = Math.PI; part(h, CONE, c(0xe5b85c), 0.34, 0.28, 0.34, 0, 0.1, 0); part(h, ORB, 0xffe9b0, 0.1, 0.1, 0.1, 0, 0.23, 0.03, 0xd9a441); },
     weapon(j) { const w = joint(j.rH, 0, 0, 0); part(w, BOX, c(0x3a2f22), 0.05, 0.05, 1.9, 0, 0, 0.35); part(w, BOX, c(0xe6ebef), 0.14, 0.03, 0.6, 0, 0, 1.5); part(w, CONE, c(0xe6ebef), 0.15, 0.3, 0.03, 0, 0, 1.94).rotation.x = Math.PI / 2; j.sword = tips(w, 1.0, 2.0); }
   });
-  if (ghost) { const seen = {}; r.root.traverse(o => { if (o.isMesh) { const k = o.material.uuid; o.material = seen[k] || (seen[k] = Object.assign(o.material.clone(), { transparent: true, opacity: .45, depthWrite: false })); o.material.emissive.setHex(0x223a77); } }); }
+  if (ghost) { bake(r); const seen = {}; r.root.traverse(o => { if (o.isMesh) { const k = o.material.uuid; o.material = seen[k] || (seen[k] = Object.assign(o.material.clone(), { transparent: true, opacity: .45, depthWrite: false })); o.material.emissive.setHex(0x223a77); } }); }
   r.weapons = [r.j.sword]; r.r = 0.6; return r;
 }
 function makeGolem() {
@@ -310,3 +310,26 @@ function makeKing() {
   });
   r.weapons = [r.j.sword]; r.r = 0.65; return r;
 }
+
+/* Merge all the blocks that hang on one joint into a single mesh with coloured corners.
+   Same look, about a third of the draw calls, and cheaper shading. */
+const BAKED = {};
+function bake(rig) {
+  const groups = []; rig.root.traverse(o => { if (!o.isMesh) groups.push(o); });
+  for (const g of groups) {
+    const sets = {};
+    for (const m of g.children) if (m.isMesh && !Array.isArray(m.material) && m.material.isMeshLambertMaterial && !m.material.map && !m.children.length) (sets[m.material.emissive.getHex()] ||= []).push(m);
+    for (const glow in sets) {
+      const pos = [], nor = [], col = [];
+      for (const m of sets[glow]) {
+        const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); m.updateMatrix(); q.applyMatrix4(m.matrix); q.computeVertexNormals();
+        pos.push(...q.attributes.position.array); nor.push(...q.attributes.normal.array); const c = m.material.color; for (let i = 0; i < q.attributes.position.count; i++) col.push(c.r, c.g, c.b);
+        q.dispose(); g.remove(m);
+      }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      const mesh = new T.Mesh(geo, BAKED[glow] ||= new T.MeshLambertMaterial({ vertexColors: true, emissive: +glow })); mesh.userData.baked = true; g.add(mesh);
+    }
+  }
+  return rig;
+}
+function unbake(rig) { rig.root.traverse(o => { if (o.userData.baked) o.geometry.dispose(); }); }

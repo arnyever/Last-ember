@@ -28,8 +28,7 @@ const P = {
   pound:  { torso_x: .95, rS_x: -1.3, lS_x: -1.3, rE_x: 0, lE_x: 0, rL_x: .5, lL_x: -.8, lK_x: .8, y: -.22 },
   stompA: { torso_x: -.15, lL_x: -1.4, lK_x: 1.1, rS_x: -.6, lS_x: -.6, rS_z: -.6, lS_z: .6 },
   command:{ torso_x: -.1, lS_x: -2.7, lS_z: .3, lE_x: -.2, rS_x: -.4, rS_z: -.4, rE_x: -.4, rL_x: .1, lL_x: -.15 },
-  bro:    { torso_x: -.12, torso_y: .2, head_x: -.12, lS_x: -2.3, lS_z: .35, lE_x: -.5, rS_x: -.2, rS_z: -.45, rE_x: -.9, rL_x: .12, lL_x: -.18 },
-  tired:  { torso_x: .6, head_x: .15, rS_x: -.55, rE_x: -.3, lS_x: -.75, lE_x: -.5, rL_x: .1, lL_x: -.35, lK_x: .3, y: -.08 },
+  bro:    { torso_x: .2, torso_y: .12, head_x: .12, head_y: -.1, lS_x: -.75, lS_z: .12, lE_x: -1.4, rS_x: -.1, rS_z: -.2, rE_x: -.25, rL_x: .05, lL_x: -.12, y: -.04 },
   leapUp: { torso_x: .2, rS_x: -.9, rE_x: -.9, lS_x: -.8, lS_z: .5, lE_x: -.9, rL_x: -1.0, rK_x: 1.4, lL_x: -.4, lK_x: 1.2 },
   dead:   { hips_x: 1.45, torso_x: .1, rS_x: -2.4, lS_x: -2.0, rL_x: .1, lL_x: -.05, y: -.78 },
 };
@@ -54,7 +53,7 @@ const Q = { // four-legged
    leap = jumps onto the player; bolts = n flames; blink = vanish and reappear behind. */
 const BOSSES = [
   {
-    id: 'orm', name: 'Orm, Gate Warden', hp: 370, speed: 2.3, make: makeWarden, stagger: 12, rest: [.55, 1.15],
+    id: 'orm', name: 'Orm, Gate Warden', hp: 460, speed: 2.3, make: makeWarden, stagger: 12, rest: [.55, 1.15],
     sky: [0xd98a4e, 0x6b4a5e], ground: 0x8a7256, stone: 0xa08a6c, fog: 0xc58358, light: 0xffd9a0,
     moves: [
       { id: 'sweep', near: 0, far: 4.6, wt: 3, s: [
@@ -71,7 +70,7 @@ const BOSSES = [
         { w: 1.15, a: .14, r: 1.1, p: ['up', 'down'], rng: 3.6, half: .8, dmg: 32, ring: 1, quake: 1 }] }],
   },
   {
-    id: 'ysgrim', name: 'Ysgrim, Drowned Stag', hp: 330, power: 0.72, speed: 3.6, make: makeBeast, stagger: 13, rest: [.4, .95],
+    id: 'ysgrim', name: 'Ysgrim, Drowned Stag', hp: 410, power: 0.72, speed: 3.6, make: makeBeast, stagger: 13, rest: [.4, .95],
     sky: [0x8fb9b6, 0x31505e], ground: 0x4f6b66, stone: 0x6d8783, fog: 0x7aa4a3, light: 0xe4fff6,
     moves: [
       { id: 'claws', near: 0, far: 4.4, wt: 4, s: [
@@ -91,7 +90,7 @@ const BOSSES = [
         { w: .75, a: .12, r: 1, p: ['rear', 'slam'], rng: 3, half: 1, dmg: 26, ring: 1, quake: 1 }] }],
   },
   {
-    id: 'sevrin', name: 'Sevrin, Last Ember', trail: 0xff9a6a, hp: 490, power: 0.68, speed: 3.4, make: makeSeer, stagger: 14, rest: [.3, .8],
+    id: 'sevrin', name: 'Sevrin, Last Ember', trail: 0xff9a6a, hp: 610, power: 0.68, speed: 3.4, make: makeSeer, stagger: 14, rest: [.3, .8],
     sky: [0xc2434a, 0x2c1230], ground: 0x5c3a42, stone: 0x7d5058, fog: 0x8f3a44, light: 0xffc9b0,
     moves: [
       { id: 'dance', near: 0, far: 4, wt: 4, s: [
@@ -126,7 +125,7 @@ const BOSSES = [
    bolts can carry v (speed), gap, home, y, c (colour), aim */
 BOSSES.push(
   {
-    id: 'brannoch', name: 'Brannoch, Tongueless Bell', hp: 400, power: 0.9, speed: 2.0, make: makeBell, stagger: 11, rest: [.6, 1.1], trail: 0xffe2a0,
+    id: 'brannoch', name: 'Brannoch, Tongueless Bell', hp: 500, power: 0.9, speed: 2.0, make: makeBell, stagger: 11, rest: [.6, 1.1], trail: 0xffe2a0,
     sky: [0x7fa3c9, 0x34406b], ground: 0x7b8296, stone: 0xa7adbd, fog: 0x8ba6c4, light: 0xfff0cc, props: 'slab',
     moves: [
       { id: 'toll', near: 0, far: 30, wt: 4, s: [
@@ -142,7 +141,7 @@ BOSSES.push(
         { w: 1.15, a: .1, r: 1.1, p: ['up', 'down'], rng: 3, half: .7, dmg: 24, ring: 1, quake: 1 }] }],
   },
   {
-    id: 'vessa', name: 'Vessa, Hand of Thorns', hp: 290, power: 0.9, speed: 2.6, make: makeArcher, stagger: 8, rest: [.6, 1.1], keep: 8, trail: 0xc8ffd0,
+    id: 'vessa', name: 'Vessa, Hand of Thorns', hp: 360, power: 0.9, speed: 2.6, make: makeArcher, stagger: 8, rest: [.6, 1.1], keep: 8, trail: 0xc8ffd0,
     sky: [0x9cc48a, 0x2f5648], ground: 0x55693f, stone: 0x6f7f57, fog: 0x86ad7d, light: 0xfaffd8, props: 'tree',
     moves: [
       { id: 'shot', near: 2.5, far: 30, wt: 3, s: [{ w: .75, a: .1, r: .45, p: ['bow', 'loose'], bolts: 1, v: 19, lead: 1, dmg: 22, c: 0xeaffd0 }] },
@@ -156,7 +155,7 @@ BOSSES.push(
         { w: .6, a: .1, r: .9, p: ['bowUp', 'command'], marks: { how: 'rain', n: 9, gap: .1, r: 1.3, wait: .85 }, dmg: 22 }] }],
   },
   {
-    id: 'aun', name: 'Aun, Who Is Late', hp: 350, power: 0.72, speed: 2.9, make: makeAun, stagger: 12, rest: [.7, 1.2], echo: .85, trail: 0xcfd8ff,
+    id: 'aun', name: 'Aun, Who Is Late', hp: 440, power: 0.72, speed: 2.9, make: makeAun, stagger: 12, rest: [.7, 1.2], echo: .85, trail: 0xcfd8ff,
     sky: [0xa694d6, 0x2b2558], ground: 0x6a6390, stone: 0x9188b8, fog: 0x8f82c0, light: 0xf3e9ff, props: 'slab',
     moves: [
       { id: 'pass', near: 0, far: 5, wt: 3, s: [{ w: .7, a: .15, r: 1.1, p: ['right', 'left'], rng: 3.9, half: 1.3, dmg: 24, go: 1 }] },
@@ -166,7 +165,7 @@ BOSSES.push(
         { w: .4, a: .02, r: .05, p: ['cross', 'open'], blink: 1 }, { w: .7, a: .15, r: 1.15, p: ['right', 'left'], rng: 3.9, half: 1.3, dmg: 24, go: 1 }, { w: .65, a: .22, r: 1.2, p: ['back', 'stab'], rng: 3.6, half: .5, dmg: 26, go: 4 }] }],
   },
   {
-    id: 'gorrum', name: 'Gorrum, Kneeling Hill', hp: 520, power: 0.88, speed: 1.7, make: makeGolem, stagger: 13, rest: [.7, 1.3], trail: 0xe8e2c0,
+    id: 'gorrum', name: 'Gorrum, Kneeling Hill', hp: 650, power: 0.88, speed: 1.7, make: makeGolem, stagger: 13, rest: [.7, 1.3], trail: 0xe8e2c0,
     sky: [0xe0c98a, 0x7a7a5c], ground: 0x8c8a5a, stone: 0x9c9a78, fog: 0xc9bb86, light: 0xfff3c8, props: 'rock',
     moves: [
       { id: 'pound', near: 0, far: 6, wt: 3, s: [{ w: 1.15, a: .15, r: 1.2, p: ['fists', 'pound'], rng: 4.6, half: .8, dmg: 38, go: .6, quake: 1, marks: { how: 'line', n: 5, gap: .12, r: 1.4, wait: .45 } }] },
@@ -177,7 +176,7 @@ BOSSES.push(
         { w: 1.1, a: .14, r: .5, p: ['fists', 'pound'], rng: 4.4, half: .9, dmg: 30, ring: 1, quake: 1 }, { w: .8, a: .12, r: 1.4, p: ['stompA', 'pound'], quake: 1, dmg: 24, marks: { how: 'cage', n: 8, r: 1.4, wait: 1.0 } }] }],
   },
   {
-    id: 'morwen', name: 'Morwen, Sleepless Moth', hp: 380, speed: 3.0, make: makeMoth, stagger: 9, rest: [.6, 1.1], hover: 1.75, keep: 4.5, idle: 'float', trail: 0xffe6ff,
+    id: 'morwen', name: 'Morwen, Sleepless Moth', hp: 480, speed: 3.0, make: makeMoth, stagger: 9, rest: [.6, 1.1], hover: 1.75, keep: 4.5, idle: 'float', trail: 0xffe6ff,
     sky: [0xd79ab8, 0x4a2f63], ground: 0x7a5f7c, stone: 0xa58aa6, fog: 0xc08cb0, light: 0xffeaf4, props: 'spike',
     moves: [
       { id: 'dive', near: 0, far: 30, wt: 6, s: [{ w: .85, a: .5, r: 1.5, p: ['sky', 'dive'], rng: 1.9, half: 1.4, dmg: 28, go: 9, ground: 1 }] },
@@ -188,7 +187,7 @@ BOSSES.push(
         { w: .8, a: .1, r: .3, p: ['sky', 'cross'], bolts: 8, gap: .785, v: 5, dmg: 18, c: 0xf6d6ff }, { w: .7, a: .1, r: .2, p: ['sky', 'open'], bolts: 8, gap: .785, turn: .39, v: 5, dmg: 18, c: 0xf6d6ff }, { w: .8, a: .5, r: 1.7, p: ['sky', 'dive'], rng: 1.9, half: 1.4, dmg: 28, go: 9, ground: 1 }] }],
   },
   {
-    id: 'halvard', name: 'Halvard, Unfinished Duel', hp: 380, power: 0.85, speed: 3.3, make: makeDuelist, stagger: 12, rest: [.35, .85], trail: 0xffffff,
+    id: 'halvard', name: 'Halvard, Unfinished Duel', hp: 480, power: 0.85, speed: 3.3, make: makeDuelist, stagger: 12, rest: [.35, .85], trail: 0xffffff,
     sky: [0xf0b7a0, 0x5a6c9a], ground: 0xa99a8c, stone: 0xd2c5b6, fog: 0xe0b4a4, light: 0xfff2e0,
     counter: { id: 'riposte', s: [{ w: .46, a: .16, r: .7, p: ['back', 'stab'], rng: 3.4, half: .6, dmg: 34, go: 2.4 }] },
     moves: [
@@ -200,7 +199,7 @@ BOSSES.push(
         { w: .5, a: .2, r: .25, p: ['back', 'stab'], rng: 3.1, half: .45, dmg: 22, go: 5 }, { w: .55, a: .2, r: .25, p: ['back', 'stab'], rng: 3.1, half: .45, dmg: 22, go: 5 }, { w: .9, a: .2, r: 1.1, p: ['back', 'stab'], rng: 3.1, half: .45, dmg: 30, go: 5 }] }],
   },
   {
-    id: 'ixil', name: 'Ixil, Mother of Threads', hp: 480, speed: 3.4, make: makeSpider, stagger: 13, rest: [.4, .9], trail: 0xffffff,
+    id: 'ixil', name: 'Ixil, Mother of Threads', hp: 600, speed: 3.4, make: makeSpider, stagger: 13, rest: [.4, .9], trail: 0xffffff,
     sky: [0x8d7f8f, 0x2a2233], ground: 0x574d5a, stone: 0x857a86, fog: 0x7d7080, light: 0xf2e4ff, props: 'spike',
     moves: [
       { id: 'pierce', near: 0, far: 4.6, wt: 4, s: [
@@ -212,7 +211,7 @@ BOSSES.push(
         { w: .8, a: .1, r: .3, p: ['rear', 'slam'], zone: { n: 4, r: 1.9, life: 7, slow: .45 } }, { w: 1.7, a: .15, r: .15, p: ['crouch', 'slam'], blast: 3.2, dmg: 30, leap: 1.3, high: 9, quake: 1, ring: 1 }, { w: 1.6, a: .15, r: 1.3, p: ['crouch', 'slam'], blast: 3.2, dmg: 30, leap: 1.2, high: 9, quake: 1 }] }],
   },
   {
-    id: 'dreg', name: 'Dreg, Willing Prisoner', hp: 430, power: 0.68, speed: 2.4, make: makeChained, stagger: 13, rest: [.5, 1], trail: 0xd8e4e4,
+    id: 'dreg', name: 'Dreg, Willing Prisoner', hp: 540, power: 0.68, speed: 2.4, make: makeChained, stagger: 13, rest: [.5, 1], trail: 0xd8e4e4,
     sky: [0x6f9a94, 0x1f3238], ground: 0x4c5f5e, stone: 0x6f8482, fog: 0x64908b, light: 0xe0fff6, props: 'slab',
     moves: [
       { id: 'reel', near: 4, far: 14, wt: 6, s: [
@@ -224,12 +223,12 @@ BOSSES.push(
         { w: .7, a: .5, r: .05, p: ['back', 'stab'], hook: 1, dmg: 12 }, { w: .65, a: .9, r: .2, p: ['right', 'whirl'], rng: 3.0, half: 3.2, dmg: 26, go: 5, spin: 3, low: 1 }, { w: .9, a: .15, r: 1.2, p: ['up', 'down'], rng: 3.8, half: .8, dmg: 32, ring: 1, quake: 1 }] }],
   },
   {
-    id: 'king', name: 'The King Unnamed', hp: 460, power: 0.66, speed: 2.5, make: makeKing, stagger: 14, rest: [.4, .9], keep: 5, trail: 0xc9a8ff, orbit: 4,
+    id: 'king', name: 'The King Unnamed', hp: 580, power: 0.66, speed: 2.5, make: makeKing, stagger: 14, rest: [.4, .9], keep: 5, trail: 0xc9a8ff, orbit: 4,
     sky: [0x8a63b8, 0x140d24], ground: 0x3f3752, stone: 0x6b5f86, fog: 0x6d4f94, light: 0xf0dcff, props: 'slab',
     moves: [
       { id: 'decree', near: 3, far: 30, wt: 4, s: [{ w: .8, a: .1, r: 1.3, p: ['command', 'down'], dmg: 24, marks: { how: 'cage', n: 8, r: 1.35, wait: .95 } }] },
       { id: 'ray', near: 0, far: 30, wt: 3, s: [{ w: 1.0, a: 1.3, r: .8, p: ['right', 'left'], dmg: 26, beam: 1 }] },
-      { id: 'blades', near: 4, far: 30, wt: 3, s: [{ w: .8, a: .9, r: .6, p: ['command', 'command'], every: .22, bolts: 1, v: 15, lead: .2, dmg: 16, c: 0xd2b4ff, aim: 1 }] },
+      { id: 'blades', near: 4, far: 30, wt: 3, s: [{ w: .8, a: .9, r: .6, p: ['command', 'command'], every: .36, bolts: 1, v: 15, lead: .2, dmg: 16, c: 0xd2b4ff, aim: 1 }] },
       { id: 'verdict', near: 0, far: 6, wt: 4, s: [
         { w: .7, a: .15, r: .2, p: ['right', 'left'], rng: 3.7, half: 1.4, dmg: 24, go: 1.4 }, { w: 1.1, a: .15, r: .9, p: ['up', 'down'], rng: 4, half: .7, dmg: 36, go: 1.4, quake: 1 }] }],
     phase2: [{ id: 'court', near: 0, far: 30, wt: 5, s: [
