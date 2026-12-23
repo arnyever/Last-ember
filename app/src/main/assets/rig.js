@@ -74,7 +74,7 @@ function humanoid(o) {
   }
   o.weapon(j);
   const r = new Rig(j, root, spin, 0.92);
-  r.shadowSize = 0.42 * s;
+  r.shadowSize = 0.42 * s; r.eye = 1.73 * s;
   return r;
 }
 
@@ -89,6 +89,22 @@ function blade(hand, len, wide, steel, hilt, glow) {
   return { w, a, b };
 }
 
+// A cold aluminium can. Nobody in Veyrhal can account for it.
+let canParts;
+function makeCan() {
+  if (!canParts) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#12c4e8'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#ff2f92'; x.beginPath(); x.moveTo(0, 96); x.lineTo(256, 58); x.lineTo(256, 92); x.lineTo(0, 128); x.fill();
+    x.fillStyle = '#fff'; x.font = 'italic 900 40px sans-serif'; x.textAlign = 'center'; for (const at of [64, 192]) { x.fillText('TALL', at, 44); x.fillText('BOI', at, 80); }
+    x.fillStyle = '#e4e9ec'; x.fillRect(0, 0, 256, 8); x.fillRect(0, 120, 256, 8);
+    const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
+    const tin = new T.MeshLambertMaterial({ color: 0xe4e9ec, emissive: 0x4a4e50 });
+    canParts = [new T.CylinderGeometry(.075, .075, .25, 12), [new T.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .45 }), tin, tin], tin];
+  }
+  const g = new T.Group(); g.add(new T.Mesh(canParts[0], canParts[1]));
+  const tab = new T.Mesh(BOX, canParts[2]); tab.scale.set(.035, .012, .06); tab.position.y = .132; g.add(tab); return g;
+}
+
 function makePlayer() {
   const r = humanoid({
     scale: 1, cloth: 0x3f4a5a, armor: 0xaeb4ba, trim: 0xc79a4b, skin: 0x2a2f38, cape: 0x9c2f2f,
@@ -100,6 +116,9 @@ function makePlayer() {
     weapon(j) { j.sword = blade(j.rH, 0.95, 0.075, 0xe6ebef, 0xc79a4b); }
   });
   r.weapons = [r.j.sword];
+  const mug = r.mug = joint(r.j.lH, 0, -0.03, 0.09); // shown only when Arny drinks or talks
+  mug.add(makeCan()); mug.scale.setScalar(1.25);
+  mug.rotation.x = 1.6; mug.visible = false;
   return r;
 }
 
@@ -117,7 +136,7 @@ function makeWarden() {
   });
   part(r.j.rS, ORB, 0x7d6a4f, 0.42, 0.34, 0.42, -0.04, 0.06, 0);
   part(r.j.lS, ORB, 0x7d6a4f, 0.42, 0.34, 0.42, 0.04, 0.06, 0);
-  r.weapons = [r.j.sword]; r.r = 0.75; r.eye = 2.1;
+  r.weapons = [r.j.sword]; r.r = 0.75;
   return r;
 }
 
@@ -138,7 +157,7 @@ function makeSeer() {
       j.sword2 = blade(j.lH, 1.1, 0.07, 0xffd9c4, 0x4d1023, 0x7a2412);
     }
   });
-  r.weapons = [r.j.sword, r.j.sword2]; r.r = 0.55; r.eye = 1.8;
+  r.weapons = [r.j.sword, r.j.sword2]; r.r = 0.55;
   return r;
 }
 
@@ -176,6 +195,118 @@ function makeBeast() {
   const tail = j.cape = joint(hips, 0, 0.2, -1.1);
   part(tail, BOX, D, 0.2, 0.2, 0.9, 0, 0, -0.4);
   const r = new Rig(j, root, spin, 1.35);
-  r.weapons = [j.rC, j.lC]; r.r = 1.0; r.eye = 1.6; r.shadowSize = 1.1; r.beast = true;
+  r.weapons = [j.rC, j.lC]; r.r = 1.0; r.eye = 1.9; r.shadowSize = 1.1; r.beast = true;
   return r;
+}
+
+/* ---------- More keepers ---------- */
+const TUBE = (a, b, n = 8) => new T.CylinderGeometry(a, b, 1, n);
+function tips(w, from, to) { return { w, a: joint(w, 0, 0, from), b: joint(w, 0, 0, to) }; }
+
+function makeBell() {
+  const r = humanoid({
+    scale: 1.85, cloth: 0x2f3b52, armor: 0xb98a3a, trim: 0xe8c777, skin: 0x1a1c24,
+    head(h) {
+      part(h, TUBE(.22, .42), 0xc99a45, 1, 0.55, 1, 0, 0.28, 0); part(h, TUBE(.45, .45), 0xe8c777, 1, 0.07, 1, 0, 0.02, 0);
+      part(h, ORB, 0xe8c777, 0.18, 0.18, 0.18, 0, 0.6, 0); part(h, BOX, 0x1a1c24, 0.05, 0.3, 0.05, 0, 0.26, 0.34);
+    },
+    weapon(j) {
+      const w = joint(j.rH, 0, 0, 0); part(w, BOX, 0x4a3524, 0.06, 0.06, 1.5, 0, 0, 0.55);
+      part(w, BOX, 0xb98a3a, 0.36, 0.62, 0.34, 0, 0, 1.3); part(w, BOX, 0xe8c777, 0.4, 0.1, 0.38, 0, 0, 1.3); j.sword = tips(w, 0.8, 1.5);
+    }
+  });
+  r.weapons = [r.j.sword]; r.r = 0.85; return r;
+}
+function makeArcher() {
+  const r = humanoid({
+    scale: 1.25, cloth: 0x2f5a44, armor: 0x6f4b2f, trim: 0xd7c48a, skin: 0xcaa07a, cape: 0x1f4233,
+    head(h) { part(h, CONE, 0x1f4233, 0.38, 0.46, 0.4, 0, 0.27, -0.04); for (const d of [-1, 1]) { part(h, BOX, 0x2a1a12, 0.045, 0.03, 0.02, d * 0.055, 0.15, 0.13); part(h, BOX, 0x9a3a1e, 0.07, 0.46, 0.08, d * 0.135, -0.05, 0.06); } part(h, BOX, 0x9a3a1e, 0.23, 0.06, 0.05, 0, 0.25, 0.115); },
+    weapon(j) {
+      const b = joint(j.lH, 0, 0, 0.05); // the bow
+      for (const d of [-1, 1]) { const l = part(b, BOX, 0xd7c48a, 0.04, 0.05, 0.62, 0, -0.04, d * 0.3); l.rotation.x = d * 0.35; }
+      part(b, BOX, 0xffffff, 0.01, 0.01, 1.16, 0, 0.09, 0); j.sword = tips(j.rH, 0, 0.3);
+      part(joint(j.torso, 0.12, 0.35, -0.2), TUBE(.08, .07), 0x6f4b2f, 1, 0.5, 1, 0, 0, 0);
+    }
+  });
+  r.weapons = [r.j.sword]; r.r = 0.5; return r;
+}
+function makeAun(ghost) {
+  const G = ghost ? 0x8fb7ff : 0, c = (x) => ghost ? 0x5f86d8 : x;
+  const r = humanoid({
+    scale: 1.5, cloth: c(0x3b3560), armor: c(0xcfc6e6), trim: c(0xe5b85c), skin: c(0x211d38), cape: c(0x5a4f8f),
+    head(h) { part(h, CONE, c(0xe5b85c), 0.34, 0.28, 0.34, 0, 0.36, 0).rotation.x = Math.PI; part(h, CONE, c(0xe5b85c), 0.34, 0.28, 0.34, 0, 0.1, 0); part(h, ORB, 0xffe9b0, 0.1, 0.1, 0.1, 0, 0.23, 0.03, 0xd9a441); },
+    weapon(j) { const w = joint(j.rH, 0, 0, 0); part(w, BOX, c(0x3a2f22), 0.05, 0.05, 1.9, 0, 0, 0.35); part(w, BOX, c(0xe6ebef), 0.14, 0.03, 0.6, 0, 0, 1.5); part(w, CONE, c(0xe6ebef), 0.15, 0.3, 0.03, 0, 0, 1.94).rotation.x = Math.PI / 2; j.sword = tips(w, 1.0, 2.0); }
+  });
+  if (ghost) { const seen = {}; r.root.traverse(o => { if (o.isMesh) { const k = o.material.uuid; o.material = seen[k] || (seen[k] = Object.assign(o.material.clone(), { transparent: true, opacity: .45, depthWrite: false })); o.material.emissive.setHex(0x223a77); } }); }
+  r.weapons = [r.j.sword]; r.r = 0.6; return r;
+}
+function makeGolem() {
+  const R = 0x7c8270, D = 0x5b6152, M = 0x6f9440;
+  const r = humanoid({
+    scale: 2.35, cloth: D, armor: R, trim: M, skin: R,
+    head(h) { part(h, BOX, R, 0.34, 0.26, 0.32, 0, 0.08, 0.05); part(h, BOX, M, 0.36, 0.07, 0.34, 0, 0.23, 0.05); for (const d of [-1, 1]) part(h, BOX, 0xffe08a, 0.06, 0.04, 0.02, d * 0.08, 0.09, 0.22, 0xe0a030); part(h, CONE, M, 0.14, 0.42, 0.14, 0.05, 0.45, 0); },
+    weapon(j) { for (const n of ['r', 'l']) { part(j[n + 'H'], ORB, R, 0.42, 0.42, 0.42, 0, -0.05, 0); part(j[n + 'S'], ORB, D, 0.46, 0.36, 0.44, 0, 0.06, 0); part(j[n + 'S'], BOX, M, 0.3, 0.07, 0.3, 0, 0.24, 0); j[n + 'F'] = tips(joint(j[n + 'H'], 0, -0.1, 0), -0.1, 0.25); } part(j.torso, ORB, R, 0.8, 0.7, 0.6, 0, 0.32, -0.03); }
+  });
+  r.weapons = [r.j.rF, r.j.lF]; r.r = 1.15; return r;
+}
+function makeMoth() {
+  const r = humanoid({
+    scale: 1.3, cloth: 0xd9c9b2, armor: 0x8c7596, trim: 0xf0e2c4, skin: 0xefe4d2,
+    head(h) { for (const d of [-1, 1]) { part(h, BOX, 0x2a1838, 0.07, 0.09, 0.03, d * 0.06, 0.15, 0.12, 0x3a1450); part(h, CONE, 0xf0e2c4, 0.1, 0.4, 0.04, d * 0.13, 0.42, 0).rotation.z = -d * 0.5; } part(h, ORB, 0xf0e2c4, 0.42, 0.24, 0.4, 0, -0.05, -0.03); },
+    weapon(j) {
+      for (const [n, d] of [['w1', 1], ['w2', -1]]) {
+        const w = j[n] = joint(j.torso, d * 0.08, 0.4, -0.16);
+        part(w, ORB, 0xb48fb8, 1.15, 0.95, 0.04, d * 0.62, 0.28, 0); part(w, ORB, 0xf0e2c4, 0.36, 0.36, 0.05, d * 0.72, 0.32, 0); part(w, ORB, 0x2a1838, 0.16, 0.16, 0.06, d * 0.72, 0.32, 0);
+        part(w, ORB, 0x8c7596, 0.75, 0.8, 0.04, d * 0.42, -0.38, 0);
+      }
+      j.sword = blade(j.rH, 0.4, 0.06, 0xf0e2c4, 0x8c7596); j.sword2 = blade(j.lH, 0.4, 0.06, 0xf0e2c4, 0x8c7596);
+    }
+  });
+  r.weapons = [r.j.sword, r.j.sword2]; r.r = 0.55; return r;
+}
+function makeDuelist() {
+  const r = humanoid({
+    scale: 1.32, cloth: 0x1f2f52, armor: 0xe3e6ea, trim: 0xb23a48, skin: 0xd8b393, cape: 0xb23a48,
+    head(h) { part(h, BOX, 0xdedede, 0.24, 0.1, 0.24, 0, 0.27, -0.01); part(h, BOX, 0x1f2f52, 0.52, 0.04, 0.5, 0, 0.32, 0); part(h, TUBE(.13, .15), 0x1f2f52, 1, 0.16, 1, 0, 0.4, 0); part(h, CONE, 0xb23a48, 0.1, 0.5, 0.08, 0.16, 0.46, -0.14).rotation.set(-0.9, 0, -0.4); part(h, BOX, 0x2a2a2a, 0.16, 0.03, 0.02, 0, 0.17, 0.13); part(h, BOX, 0xdedede, 0.14, 0.05, 0.03, 0, 0.07, 0.13); },
+    weapon(j) { j.sword = blade(j.rH, 1.25, 0.035, 0xf4f7fa, 0xb23a48); }
+  });
+  r.weapons = [r.j.sword]; r.r = 0.5; return r;
+}
+function makeSpider() {
+  const root = new T.Group(), spin = joint(root, 0, 1.3, 0), j = { spin }, F = 0x453a4d, D = 0x2a2231, B = 0xe2d6c6;
+  const hips = j.hips = joint(spin, 0, 0, 0); part(hips, ORB, F, 1.9, 1.6, 2.1, 0, 0.35, -1.35); part(hips, ORB, B, 0.5, 0.3, 0.9, 0, 1.0, -1.35);
+  const torso = j.torso = joint(hips, 0, 0, 0); part(torso, ORB, D, 1.1, 0.85, 1.2, 0, 0, 0);
+  const head = j.head = joint(torso, 0, 0.15, 0.55); part(head, BOX, B, 0.42, 0.5, 0.2, 0, 0.12, 0.12); part(head, BOX, D, 0.5, 0.2, 0.3, 0, 0.42, 0);
+  for (const d of [-1, 1]) for (let i = 0; i < 3; i++) part(head, BOX, 0xd8475a, 0.07, 0.06, 0.03, d * (0.07 + i * 0.05), 0.26 - i * 0.09, 0.23, 0xb01f35);
+  j.jaw = joint(head, 0, -0.12, 0.2); for (const d of [-1, 1]) part(j.jaw, CONE, D, 0.1, 0.34, 0.1, d * 0.12, -0.1, 0).rotation.x = Math.PI;
+  const leg = (par, d, z, out, name) => {
+    const base = joint(par, d * 0.4, 0.05, z); base.rotation.y = out;
+    const a = joint(base, 0, 0, 0), u = joint(a, 0, 0, 0); u.rotation.z = d * 1.95; part(u, BOX, F, 0.15, 1.15, 0.15, 0, -0.55, 0);
+    const e = joint(u, 0, -1.1, 0), v = joint(e, 0, 0, 0); v.rotation.z = -d * 1.75; part(v, BOX, D, 0.11, 1.75, 0.11, 0, -0.85, 0); part(v, CONE, B, 0.14, 0.4, 0.14, 0, -1.65, 0).rotation.x = Math.PI;
+    if (name) { j[name + 'S'] = a; j[name + 'E'] = e; j[name + 'C'] = { a: joint(v, 0, -0.9, 0), b: joint(v, 0, -1.8, 0) }; } return a;
+  };
+  leg(torso, -1, 0.35, 0.7, 'r'); leg(torso, 1, 0.35, -0.7, 'l');
+  j.legs = []; for (const d of [-1, 1]) for (let i = 0; i < 3; i++) j.legs.push(leg(hips, d, 0.1 - i * 0.3, d * (i * 0.45 - 0.1), ''));
+  for (const n of ['rL', 'lL', 'rK', 'lK']) j[n] = joint(hips, 0, 0, 0);
+  const r = new Rig(j, root, spin, 1.3); r.weapons = [j.rC, j.lC]; r.r = 1.0; r.eye = 1.7; r.shadowSize = 1.5; r.beast = true; return r;
+}
+function makeChained() {
+  const r = humanoid({
+    scale: 1.7, cloth: 0x3d3a38, armor: 0x5f6b6e, trim: 0x8d4f2c, skin: 0x8a8f86,
+    head(h) { part(h, BOX, 0x5f6b6e, 0.34, 0.06, 0.34, 0, 0.36, 0); part(h, BOX, 0x5f6b6e, 0.34, 0.06, 0.34, 0, -0.02, 0); for (const x of [-0.14, -0.05, 0.05, 0.14]) part(h, BOX, 0x8d4f2c, 0.025, 0.36, 0.025, x, 0.17, 0.16); },
+    weapon(j) {
+      const w = joint(j.rH, 0, 0, 0); for (let i = 0; i < 6; i++) part(w, BOX, 0x8d4f2c, i % 2 ? 0.05 : 0.1, i % 2 ? 0.1 : 0.05, 0.16, 0, 0, 0.1 + i * 0.18);
+      part(w, ORB, 0x4a5254, 0.5, 0.5, 0.5, 0, 0, 1.3); for (const a of [0, 1.57, 3.14, 4.71]) { const c = part(w, CONE, 0xb9c2c2, 0.12, 0.24, 0.12, Math.cos(a) * 0.28, Math.sin(a) * 0.28, 1.3); c.rotation.z = a - 1.57; } j.sword = tips(w, 0.9, 1.55);
+      for (const d of [-1, 1]) { const c = part(j.torso, BOX, 0x8d4f2c, 0.07, 0.8, 0.05, 0, 0.3, 0.16); c.rotation.z = d * 0.75; } part(j.lE, BOX, 0x8d4f2c, 0.2, 0.1, 0.2, 0, -0.2, 0);
+    }
+  });
+  part(r.j.rS, ORB, 0x5f6b6e, 0.4, 0.36, 0.4, -0.04, 0.05, 0); r.weapons = [r.j.sword]; r.r = 0.8; return r;
+}
+function makeKing() {
+  const r = humanoid({
+    scale: 1.65, cloth: 0x23202b, armor: 0x3a3644, trim: 0xd9b451, skin: 0x08070b, cape: 0x5a1f63,
+    head(h) { part(h, TUBE(.2, .18, 6), 0xd9b451, 1, 0.1, 1, 0, 0.3, 0); for (let i = 0; i < 6; i++) part(h, CONE, 0xd9b451, 0.08, 0.26, 0.08, Math.sin(i * 1.047) * 0.18, 0.44, Math.cos(i * 1.047) * 0.18); part(h, BOX, 0x5a1f63, 0.34, 0.36, 0.08, 0, 0.1, -0.15); },
+    weapon(j) { part(j.hips, TUBE(.24, .5), 0x23202b, 1, 0.8, 1, 0, -0.42, 0); part(j.torso, BOX, 0xd9b451, 0.5, 0.06, 0.32, 0, 0.5, 0); j.sword = blade(j.rH, 1.35, 0.11, 0x9a86c9, 0xd9b451, 0x2a1450); }
+  });
+  r.weapons = [r.j.sword]; r.r = 0.65; return r;
 }

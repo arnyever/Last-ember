@@ -35,7 +35,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-actio
 #bAtk{width:92px;height:92px;right:calc(max(20px,env(safe-area-inset-right)) + 92px);bottom:22px}
 #bRoll{width:92px;height:92px;right:max(20px,env(safe-area-inset-right));bottom:84px}
 #bHeal{width:66px;height:66px;right:calc(max(20px,env(safe-area-inset-right)) + 106px);bottom:128px}
-#bHeal span{font-size:21px;line-height:1}#bHeal small{font-size:13px;line-height:1}
+#bHeal svg{height:48px;transform:rotate(8deg)}#bHeal span{position:absolute;right:-5px;top:-5px;width:26px;height:26px;border-radius:50%;background:#f6ead6;color:#1d1713;display:grid;place-items:center;font-size:17px;line-height:1}#bHeal.out svg{opacity:.3;filter:grayscale(1)}
 
 .menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:14px max(5vw,24px,env(safe-area-inset-left));background:linear-gradient(90deg,#1d1713ee 0%,#1d1713bb 45%,#1d171300 80%)}
 .menu h1{font:600 clamp(44px,15vh,84px)/.95 Title,serif;margin:0 0 6px}
@@ -50,25 +50,50 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-actio
 #end{background:#140d0bb8;align-items:center;text-align:center}
 #pz{align-items:flex-start}
 #msg{position:absolute;left:0;right:0;top:13%;text-align:center;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s}
+#sbar.dry i{background:#c98a2e}
+#sbar.no{animation:no .3s}
+@keyframes no{25%{transform:translateX(-5px);border-color:#fff}75%{transform:translateX(5px);border-color:#fff}}
+#bJump{width:76px;height:76px;right:max(28px,env(safe-area-inset-right));bottom:188px}
+#list{overflow-y:auto;touch-action:pan-y;max-height:max(150px,calc(100vh - 220px));flex:0 1 auto}
+#list .row{touch-action:pan-y;flex:none}
+#talk{position:fixed;inset:0}
+#box{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(88vw,640px);min-height:112px;padding:14px 22px 18px;background:#140f0ce6;border-top:2px solid #f6ead677;border-bottom:2px solid #f6ead677}
+#box b{display:block;color:#e9c46a;font-size:16px;margin-bottom:3px}
+#box p{margin:0;font-size:20px;line-height:1.35}
+#tG{visibility:hidden}
+#tM{position:absolute;right:18px;bottom:12px;width:9px;height:9px;background:#f6ead6;transform:rotate(45deg)}
+#talk.a #box{background:#6b1f22e6}#talk.a #box b{color:#ffd9a0}
+#talk.n #box{text-align:center;border-color:transparent}
+#tS{position:absolute;right:max(16px,env(safe-area-inset-right));top:12px;min-height:44px;padding:0 18px;background:#140f0ca8;border:1px solid #f6ead655}
+#book{background:#1d1713;justify-content:flex-start}
+#bh{display:flex;justify-content:space-between;align-items:center;width:100%}
+#bh h1{font-size:clamp(34px,11vh,56px)}
+#bh button{min-height:44px;padding:0 18px;border:1px solid #f6ead655}
+#pages{overflow-y:auto;touch-action:pan-y;flex:1;min-height:0;padding-bottom:30px}
+#pages p{font-size:17px;line-height:1.45;max-width:38em}
+#pages h2{font:600 28px/1.1 Title,serif;margin:22px 0 4px}
+#pages .gave{color:#e9c46a;margin-bottom:6px}
+#end p{margin-bottom:6px;font-size:18px}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="hud" hidden>
-  <div id="mine"><div class="bar"><i class="lag" id="hpl"></i><i id="hp"></i></div><div class="bar"><i id="st"></i></div></div>
+  <div id="mine"><div class="bar"><i class="lag" id="hpl"></i><i id="hp"></i></div><div class="bar" id="sbar"><i id="st"></i></div></div>
   <button id="pause" aria-label="Pause"></button>
   <div id="msg"></div>
   <div id="base"></div><div id="knob"></div>
-  <div class="act" id="bHeal"><div><span id="fl">4</span><br><small>Heal</small></div></div>
+  <div class="act" id="bHeal"><svg viewBox="0 0 30 50" aria-label="Beer"><path d="M5 5h20l3 5v33l-3 4H5l-3-4V10z" fill="#12c4e8"/><path d="M2 33l26-9v9L2 43z" fill="#ff2f92"/><path d="M5 5h20l3 5H2zM2 43h26l-3 4H5z" fill="#e4e9ec"/><path d="M11 2h8v3h-8z" fill="#b9c2c6"/><text x="15" y="19" text-anchor="middle" font-size="8" font-weight="900" font-style="italic" fill="#fff">TALL</text><text x="15" y="27" text-anchor="middle" font-size="8" font-weight="900" font-style="italic" fill="#fff">BOI</text></svg><span id="fl">5</span></div>
   <div class="act" id="bAtk">Attack</div>
   <div class="act" id="bRoll">Roll</div>
+  <div class="act" id="bJump">Jump</div>
   <div id="foe"><b id="bn"></b><div class="bar"><i class="lag" id="bhl"></i><i id="bhp"></i></div></div>
 </div>
 <div id="home" class="menu">
   <h1>Last Ember</h1>
-  <p>Tap Roll to dodge, hold it to sprint. Roll through the swing, not away from it.</p>
+  <p>Roll through swings. Jump shockwaves and low sweeps. Attack in the air to plunge.</p>
   <div id="list"></div>
-  <div class="opts"><button id="oF"></button><button id="oS"></button><button id="oV"></button></div>
+  <div class="opts"><button id="oB">Chronicle</button><button id="oF"></button><button id="oS"></button><button id="oV"></button></div>
 </div>
 <div id="pz" class="menu" hidden>
   <h1>Paused</h1>
@@ -77,12 +102,21 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-actio
   </div>
 </div>
 <div id="end" class="menu" hidden>
-  <h1 id="eT"></h1><p id="eP"></p>
+  <h1 id="eT"></h1><p id="eP"></p><p id="eR"></p>
   <div class="opts"><button id="eA"></button><button id="eQ">Leave</button></div>
+</div>
+<div id="talk" hidden>
+  <button id="tS">Skip</button>
+  <div id="box"><b id="tN"></b><p><span id="tT"></span><span id="tG"></span></p><i id="tM"></i></div>
+</div>
+<div id="book" class="menu" hidden>
+  <div id="bh"><h1>Chronicle</h1><button id="bX">Close</button></div>
+  <div id="pages"></div>
 </div>
 <script src="three.min.js"></script>
 <script src="rig.js"></script>
 <script src="bosses.js"></script>
+<script src="lore.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
