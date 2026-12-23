@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Last Ember</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+@font-face{font-family:Title;src:url(title.woff2)}
+@font-face{font-family:Ui;src:url(ui.woff2)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#1d1713;color:#f6ead6;font:700 17px/1.35 Ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-action:none}
+
+#hud{position:fixed;inset:0;pointer-events:none}
+.bar{position:relative;height:9px;background:#120d0acc;border:1px solid #f6ead655;overflow:hidden}
+.bar i{position:absolute;inset:0;transform-origin:0 50%}
+.bar .lag{background:#e9c46a}
+#mine{position:absolute;left:max(20px,env(safe-area-inset-left));top:16px;width:min(32vw,270px);display:grid;gap:5px}
+#hp{background:#b3262e}#st{background:#5f9a4c}
+#mine .bar:last-child{width:84%}
+#foe{position:absolute;left:50%;bottom:14px;width:min(44vw,430px);transform:translateX(-50%)}
+#foe b{display:block;font-size:17px;text-shadow:0 1px 3px #000;margin-bottom:3px}
+#bhp{background:#b3262e}
+#pause{position:absolute;right:max(16px,env(safe-area-inset-right));top:10px;width:46px;height:46px;pointer-events:auto}
+#pause::before,#pause::after{content:"";position:absolute;top:13px;width:5px;height:20px;background:#f6ead6cc}
+#pause::before{left:15px}#pause::after{right:15px}
+
+#base,#knob{position:absolute;left:0;top:0;border-radius:50%;opacity:.55}
+#base{width:124px;height:124px;margin:-62px;border:2px solid #f6ead677;background:#0003}
+#knob{width:54px;height:54px;margin:-27px;background:#f6ead6aa}
+.act{position:absolute;border-radius:50%;background:#1d171399;border:2px solid #f6ead688;pointer-events:none;display:grid;place-items:center;font-size:16px}
+.act.on{background:#f6ead655}
+#bAtk{width:92px;height:92px;right:calc(max(20px,env(safe-area-inset-right)) + 92px);bottom:22px}
+#bRoll{width:92px;height:92px;right:max(20px,env(safe-area-inset-right));bottom:84px}
+#bHeal{width:66px;height:66px;right:calc(max(20px,env(safe-area-inset-right)) + 106px);bottom:128px}
+#bHeal span{font-size:21px;line-height:1}#bHeal small{font-size:13px;line-height:1}
+
+.menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:14px max(5vw,24px,env(safe-area-inset-left));background:linear-gradient(90deg,#1d1713ee 0%,#1d1713bb 45%,#1d171300 80%)}
+.menu h1{font:600 clamp(44px,15vh,84px)/.95 Title,serif;margin:0 0 6px}
+.menu p{margin:0 0 14px;max-width:34em;color:#e2d3bb}
+#list{display:grid;gap:8px;width:min(52vw,400px)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:0 16px;background:#f6ead61c;border:1px solid #f6ead644;text-align:left}
+.row small{color:#e9c46a;font-size:14px}
+.row:disabled{opacity:.42}
+.row:active{background:#f6ead64d}
+.opts{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.opts button{min-height:44px;padding:0 14px;border:1px solid #f6ead644;font-size:15px}
+#end{background:#140d0bb8;align-items:center;text-align:center}
+#pz{align-items:flex-start}
+#msg{position:absolute;left:0;right:0;top:13%;text-align:center;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="mine"><div class="bar"><i class="lag" id="hpl"></i><i id="hp"></i></div><div class="bar"><i id="st"></i></div></div>
+  <button id="pause" aria-label="Pause"></button>
+  <div id="msg"></div>
+  <div id="base"></div><div id="knob"></div>
+  <div class="act" id="bHeal"><div><span id="fl">4</span><br><small>Heal</small></div></div>
+  <div class="act" id="bAtk">Attack</div>
+  <div class="act" id="bRoll">Roll</div>
+  <div id="foe"><b id="bn"></b><div class="bar"><i class="lag" id="bhl"></i><i id="bhp"></i></div></div>
+</div>
+<div id="home" class="menu">
+  <h1>Last Ember</h1>
+  <p>Tap Roll to dodge, hold it to sprint. Roll through the swing, not away from it.</p>
+  <div id="list"></div>
+  <div class="opts"><button id="oF"></button><button id="oS"></button><button id="oV"></button></div>
+</div>
+<div id="pz" class="menu" hidden>
+  <h1>Paused</h1>
+  <div id="list2" style="display:grid;gap:8px;width:min(52vw,320px)">
+    <button class="row" id="pGo">Resume</button><button class="row" id="pRe">Restart fight</button><button class="row" id="pQ">Leave</button>
+  </div>
+</div>
+<div id="end" class="menu" hidden>
+  <h1 id="eT"></h1><p id="eP"></p>
+  <div class="opts"><button id="eA"></button><button id="eQ">Leave</button></div>
+</div>
+<script src="three.min.js"></script>
+<script src="rig.js"></script>
+<script src="bosses.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
