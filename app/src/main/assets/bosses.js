@@ -28,6 +28,7 @@ const P = {
   pound:  { torso_x: .95, rS_x: -1.3, lS_x: -1.3, rE_x: 0, lE_x: 0, rL_x: .5, lL_x: -.8, lK_x: .8, y: -.22 },
   stompA: { torso_x: -.15, lL_x: -1.4, lK_x: 1.1, rS_x: -.6, lS_x: -.6, rS_z: -.6, lS_z: .6 },
   command:{ torso_x: -.1, lS_x: -2.7, lS_z: .3, lE_x: -.2, rS_x: -.4, rS_z: -.4, rE_x: -.4, rL_x: .1, lL_x: -.15 },
+  sip:    { torso_x: -.18, head_x: -.45, lS_x: -1.75, lS_z: -.45, lE_x: -1.75, rS_x: -.1, rS_z: -.25, rE_x: -.25, rL_x: .1, lL_x: -.12 },
   bro:    { torso_x: .2, torso_y: .12, head_x: .12, head_y: -.1, lS_x: -.75, lS_z: .12, lE_x: -1.4, rS_x: -.1, rS_z: -.2, rE_x: -.25, rL_x: .05, lL_x: -.12, y: -.04 },
   leapUp: { torso_x: .2, rS_x: -.9, rE_x: -.9, lS_x: -.8, lS_z: .5, lE_x: -.9, rL_x: -1.0, rK_x: 1.4, lL_x: -.4, lK_x: 1.2 },
   dead:   { hips_x: 1.45, torso_x: .1, rS_x: -2.4, lS_x: -2.0, rL_x: .1, lL_x: -.05, y: -.78 },

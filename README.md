@@ -1,6 +1,6 @@
 # Last Ember
 
-Twelve boss fights with a permanent lock-on, a timed roll and a jump. Arny, a bitter and very dumb knight, is looking for a party in a world that swore off feeling. Every push to `main` builds an APK and puts it under Releases.
+Twelve boss fights with a permanent lock-on, a timed roll and a jump. Arny, a drunk and very dumb knight, is looking for a party in a world that swore off feeling. Every push to `main` builds an APK and puts it under Releases.
 
 - Tap **Roll** with the stick held: 13 invincible frames, then 8 vulnerable ones (at 30 fps). It fires when you let go.
 - Hold **Roll**: sprint. Tap it with the stick centred: a hop back with no invincibility.

@@ -72,7 +72,8 @@ const snd = {
 Object.assign(snd, {
   jump() { hiss(400, 900, .16, .35); }, land() { hiss(260, 90, .14, .45); tone(90, 45, .1, .3); }, empty() { tone(110, 85, .13, .35, 'square'); },
   clang() { tone(1900, 1500, .4, .22, 'triangle'); tone(2850, 2500, .3, .14); hiss(4000, 2500, .08, .5); }, chain() { for (let i = 0; i < 4; i++) setTimeout(() => hiss(2600, 1800, .05, .4, 3), i * 60); },
-  erupt() { hiss(240, 700, .2, .5); }, ray() { tone(300, 220, 1.1, .14, 'sawtooth'); },
+  burp() { if (!ac || !save.sound) return; for (let i = 0; i < 9; i++) setTimeout(() => syllable({ f: 62 - i * 2, k: .7, d: .07, wob: .25, type: 'sawtooth', vol: .75 }, i < 5 ? 'u' : 'o', ''), i * 48); },
+  snore() { hiss(180, 420, .5, .5, 3); setTimeout(() => hiss(520, 260, .5, .2, 2), 650); }, erupt() { hiss(240, 700, .2, .5); }, ray() { tone(300, 220, 1.1, .14, 'sawtooth'); },
 });
 /* Gibberish voices: a buzzing source through two mouth resonances, one vowel per syllable. */
 const VOWEL = { a: [760, 1220], e: [510, 1840], i: [330, 2250], o: [500, 920], u: [350, 800], y: [330, 2100] };
@@ -665,7 +666,7 @@ let msgT; function say(t, ms = 1300) { $('msg').textContent = t; $('msg').style.
 const voiceOf = who => VOICES[who === 'b' ? boss.def.id : who];
 function bark(who, text) { // a line spoken mid-fight, without stopping it
   say((who === 'a' ? 'Arny: ' : '') + text, 2400); if (!ac) return;
-  const v = voiceOf(who); [...text.toLowerCase()].filter(c => VOWEL[c]).slice(0, 7).forEach((c, i) => setTimeout(() => { if (mode === 'fight') syllable(v, c, ''); }, i * v.gap * 1000));
+  const v = voiceOf(who); if (/burps/.test(text)) snd.burp(); [...text.replace(/\*.*?\*/g, '').toLowerCase()].filter(c => VOWEL[c]).slice(0, 7).forEach((c, i) => setTimeout(() => { if (mode === 'fight') syllable(v, c, ''); }, i * v.gap * 1000));
 }
 /* Conversations: text types out while the speaker mumbles. A tap finishes the line, the next tap moves on. */
 let chat = null;
@@ -676,25 +677,35 @@ function talk(lines, done) {
 function nextLine() {
   const c = chat; if (++c.i >= c.lines.length) return endTalk();
   const [who, text] = c.lines[c.i]; c.n = 0; c.wait = .12; c.hush = 0; c.text = text; c.who = who; c.cut = true;
-  c.end = text.endsWith('?') ? '?' : text.endsWith('.') ? '.' : '!';
-  $('tN').textContent = who === 'a' ? 'Arny' : who === 'b' ? boss.def.name : ''; $('talk').className = who; $('tT').textContent = ''; $('tG').textContent = text; $('tM').style.opacity = 0;
+  c.open = false; c.act = 0; c.end = text.endsWith('?') ? '?' : text.endsWith('.') ? '.' : '!';
+  $('tN').textContent = who === 'a' ? 'Arny' : who === 'b' ? boss.def.name : ''; $('talk').className = who; $('tT').textContent = ''; $('tG').innerHTML = inked(text, false); $('tM').style.opacity = 0;
 }
 function endTalk() { const f = chat.done; chat = null; $('talk').hidden = true; player.rig.mug.visible = false; f(); }
 function tapTalk() { if (!chat) return; if (chat.n < chat.text.length) { chat.n = chat.text.length; showLine(); } else nextLine(); }
-function showLine() { const c = chat; $('tT').textContent = c.text.slice(0, c.n); $('tG').textContent = c.text.slice(c.n); if (c.n >= c.text.length) $('tM').style.opacity = 1; }
+const inked = (t, on) => t.split('*').map((s, i) => (i % 2 === (on ? 0 : 1)) ? `<em>${s}</em>` : s).join(''); // the text is all ours, from lore.js
+function showLine() {
+  const c = chat, done = c.text.slice(0, c.n), inside = done.split('*').length % 2 === 0;
+  $('tT').innerHTML = inked(done, false); $('tG').innerHTML = inked(c.text.slice(c.n), inside); if (c.n >= c.text.length) $('tM').style.opacity = 1;
+}
+function perform(c) { // do what the asterisks say
+  const what = c.text.slice(c.n, c.text.indexOf('*', c.n));
+  if (/drinks|pours|hands/.test(what)) { snd.crack(); setTimeout(() => { if (chat === c) snd.drink(); }, 260); c.act = /drinks/.test(what) ? 1.15 : 0; if (c.act) c.wait += .25; }
+  else if (/burps/.test(what)) snd.burp(); else if (/snores/.test(what)) snd.snore(); else if (/kicks|pillar|falls|pushes|cracks/.test(what)) snd.land();
+}
 function talkStep(dt) {
   const c = chat, v = voiceOf(c.who), A = player.rig, B = boss.rig, S = B.beast ? Q : P, busy = c.n < c.text.length; clock += dt;
   c.hush -= dt; c.wait -= dt;
   if (busy) {
     let moved = false;
     while (c.wait <= 0 && c.n < c.text.length) {
-      const ch = c.text[c.n++]; moved = true; c.wait += (/[.,!?]/.test(ch) && c.text[c.n] === ' ' ? 7 : 1) / v.cps;
-      if (VOWEL[ch.toLowerCase()] && c.hush <= 0) { c.hush = v.gap; syllable(v, ch.toLowerCase(), c.n > c.text.length - 6 ? c.end : ''); }
+      const ch = c.text[c.n++]; moved = true; if (ch === '*') { c.open = !c.open; if (c.open) perform(c); else c.wait += .25; } c.wait += (/[.,!?]/.test(ch) && c.text[c.n] === ' ' ? 7 : 1) / v.cps;
+      if (!c.open && VOWEL[ch.toLowerCase()] && c.hush <= 0) { c.hush = v.gap; syllable(v, ch.toLowerCase(), c.n > c.text.length - 6 ? c.end : ''); }
     }
     if (moved) showLine();
   }
   const mine = c.who === 'a', nod = busy ? Math.sin(clock * (mine ? 7 : 5)) * (mine ? .045 : .035) : 0;
-  A.pose(mine ? P.bro : P.idle, 7); B.pose(boss.st === 'dead' ? S.kneel : S[boss.def.idle || 'idle'], 6); A.mug.visible = mine; A.mug.rotation.x = 1.95; A.mug.position.y = -.06;
+  if (c.act > 0) c.act -= dt; const sip = mine && c.act > 0;
+  A.pose(sip ? P.sip : mine ? P.bro : P.idle, sip ? 11 : 7); B.pose(boss.st === 'dead' ? S.kneel : S[boss.def.idle || 'idle'], 6); A.mug.visible = mine; A.mug.rotation.x = 1.95; A.mug.position.y = -.06;
   A.update(dt); B.update(dt); sway(A, 0, dt); sway(B, 0, dt); (mine ? A : B).j.head.rotation.x += c.who === 'n' ? 0 : nod;
   if (boss.def.hover && boss.st !== 'dead') { boss.y = .5 + Math.sin(clock * 2) * .1; B.root.position.y = boss.y; }
 }
