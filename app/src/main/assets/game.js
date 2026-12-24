@@ -7,7 +7,7 @@ const ROLL = { iframes: 13 * FR, recover: 8 * FR };
 const STEP_BACK = { time: 0.45 };   // no direction held: a hop with no invincibility
 const JUMP = { v: 6.7, g: 17 };                // clears shockwaves, rays and low sweeps
 const PLUNGE = { dmg: 20 };                    // attack in the air
-const HOLD_TO_SPRINT = 0.26;                             // the roll fires on the press; keep holding this long and he comes out of it sprinting
+const HOLD_TO_SPRINT = 0.26;                             // the roll fires when the button is released before this
 const BUFFER = 0.4;                                      // an early press is remembered this long
 const ARENA = 16;                                       // speeds and reach are in hard.js, one set per difficulty
 const SWINGS = [
@@ -351,7 +351,7 @@ function stepPlayer(dt) {
       if (!p.whoosh) { p.whoosh = true; snd.swing(); }
       r.pose(P[s.p[1]], 32);
       if (p.t < s.w + s.a) {
-        if (d > Z.stop) { const v = Math.min(s.rolling ? 17 : 9, (d - Z.stop + .05) / .1); p.x += Math.sin(p.yaw) * v * dt; p.z += Math.cos(p.yaw) * v * dt; }
+        if (d > Z.stop) { const v = Math.min(s.rolling ? 21 : 9, (d - Z.stop + .05) / .1); p.x += Math.sin(p.yaw) * v * dt; p.z += Math.cos(p.yaw) * v * dt; }
         if (!p.hit && d < Z.reach && boss.st !== 'dead' && boss.y - p.y < 1.2 && Math.abs(wrap(toBoss() - p.yaw)) < 1.1) { p.hit = true; hitBoss(s.dmg); }
       } else if (p.t > s.w + s.a + s.r * .3 && p.buf && p.buf !== 'drink') { p.st = 'move'; if (!act()) p.st = 'swing'; }
     }
@@ -847,8 +847,8 @@ const btns = [['bAtk', 'swing'], ['bRoll', 'roll'], ['bHeal', 'drink'], ['bJump'
 function restStick() { place($('base'), 118, innerHeight - 112); place($('knob'), 118, innerHeight - 112); }
 function place(el, x, y) { el.style.transform = `translate(${x}px,${y}px)`; }
 function clearInput() { stick.id = null; stick.x = stick.y = 0; rollBtn.down = false; rollBtn.id = null; for (const k in held) delete held[k]; btns.forEach(b => $(b[0]).classList.remove('on')); restStick(); }
-function press(a) { if (a === 'roll') { rollBtn.down = true; rollBtn.t = 0; } queue(a); }
-function release(a) { if (a === 'roll') rollBtn.down = false; }
+function press(a) { if (a === 'roll') { rollBtn.down = true; rollBtn.t = 0; } else queue(a); }
+function release(a) { if (a === 'roll' && rollBtn.down) { rollBtn.down = false; if (rollBtn.t <= HOLD_TO_SPRINT) queue('roll'); } }
 addEventListener('pointerdown', e => {
   wakeAudio(); if (mode !== 'fight' || e.target.id === 'pause') return;
   if (e.clientX < innerWidth * .45) {
