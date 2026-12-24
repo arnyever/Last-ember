@@ -3,13 +3,13 @@
    Roll timing follows Elden Ring's light/medium roll, counted at 30 fps:
    13 invincible frames, then 8 recovery frames where you can be hit. */
 const FR = 1 / 30;
-const ROLL = { iframes: 13 * FR, recover: 8 * FR, dist: 4.4 };
-const STEP_BACK = { time: 0.45, dist: 2.1 };   // no direction held: a hop with no invincibility
+const ROLL = { iframes: 13 * FR, recover: 8 * FR };
+const STEP_BACK = { time: 0.45 };   // no direction held: a hop with no invincibility
 const JUMP = { v: 6.7, g: 17 };                // clears shockwaves, rays and low sweeps
 const PLUNGE = { dmg: 20 };                    // attack in the air
 const HOLD_TO_SPRINT = 0.26;                             // the roll fires when the button is released before this
 const BUFFER = 0.4;                                      // an early press is remembered this long
-const RUN = 4.5, SPRINT = 6.7, ARENA = 16;
+const ARENA = 16;                                       // speeds and reach are in hard.js, one set per difficulty
 const SWINGS = [
   { w: .19, a: .1, r: .36, p: ['right', 'left'], dmg: 10 },
   { w: .17, a: .1, r: .36, p: ['left', 'right'], dmg: 10 },
@@ -27,11 +27,13 @@ const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 /* ---------- Saved settings ---------- */
-let save = { beat: {}, seen: {}, fps: 60, sound: true, music: true, buzz: true };
+let save = { hard: false, beat: {}, beatHard: {}, seen: {}, fps: 60, sound: true, music: true, buzz: true };
 try { Object.assign(save, JSON.parse(localStorage.getItem('last-ember') || '{}')); } catch (e) {}
 if (save.won) { ['orm', 'ysgrim', 'sevrin'].slice(0, save.won).forEach(id => { save.beat[id] = 1; }); delete save.won; } // progress from version 1
-const open = i => i === 0 || !!save.beat[BOSSES[i - 1].id] || !!save.beat[BOSSES[i].id];
-const nextUp = () => { const i = BOSSES.findIndex(b => !save.beat[b.id]); return i < 0 ? BOSSES.length - 1 : i; };
+let Z = SIZES.normal; // Arny's measurements for the current difficulty
+const beaten = () => save.hard ? save.beatHard : save.beat, known = id => !!(save.beat[id] || save.beatHard[id]);
+const open = i => i === 0 || known(BOSSES[i].id) || !!beaten()[BOSSES[i - 1].id]; // a boss beaten on either difficulty is open on both
+const nextUp = () => { const i = BOSSES.findIndex(b => !beaten()[b.id]); return i < 0 ? BOSSES.length - 1 : i; };
 function store() { try { localStorage.setItem('last-ember', JSON.stringify(save)); } catch (e) {} }
 
 /* ---------- Sound: short synthesised noises, no files ---------- */
@@ -199,10 +201,10 @@ const rings = [0, 1, 2, 3].map(() => {
   const m = new T.Mesh(ringGeo, new T.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: .7, side: T.DoubleSide, depthWrite: false }));
   m.visible = false; scene.add(m); return { m, on: false, x: 0, z: 0, r: 0, dmg: 0, hit: false };
 });
-const bolts = Array.from({ length: 18 }, () => { const m = new T.Mesh(ORB, new T.MeshBasicMaterial({ color: 0xffc48a })); m.scale.setScalar(.6); m.visible = false; scene.add(m); return { m, on: false, x: 0, z: 0, vx: 0, vz: 0, t: 0, dmg: 0 }; });
+const bolts = Array.from({ length: 28 }, () => { const m = new T.Mesh(ORB, new T.MeshBasicMaterial({ color: 0xffc48a })); m.scale.setScalar(.6); m.visible = false; scene.add(m); return { m, on: false, x: 0, z: 0, vx: 0, vz: 0, t: 0, dmg: 0 }; });
 const flat = (geo, color, opacity) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })); m.visible = false; scene.add(m); return m; };
 const discGeo = new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2), hoopGeo = new T.RingGeometry(.92, 1, 28).rotateX(-Math.PI / 2);
-const marks = Array.from({ length: 14 }, () => ({ fill: flat(discGeo, 0xff2a1a, .6), hoop: flat(hoopGeo, 0xffffff, .85), spike: flat(new T.ConeGeometry(1, 1, 7), 0xffe2c0, 1), on: false }));
+const marks = Array.from({ length: 24 }, () => ({ fill: flat(discGeo, 0xff2a1a, .6), hoop: flat(hoopGeo, 0xffffff, .85), spike: flat(new T.ConeGeometry(1, 1, 7), 0xffe2c0, 1), on: false }));
 const zones = Array.from({ length: 8 }, () => ({ m: flat(new T.RingGeometry(.05, 1, 9, 4).rotateX(-Math.PI / 2), 0xffffff, .5), on: false }));
 zones.forEach(z => { z.m.material.wireframe = true; });
 const ray = { m: flat(BOX, 0xe9d4ff, .85), on: false }, chain = { m: flat(BOX, 0xb98a5e, 1), on: false };
@@ -226,7 +228,7 @@ let boss = null, bossIndex = 0, mode = 'home', camYaw = 0, shake = 0, freeze = 0
 const stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 }, rollBtn = { id: null, t: 0, down: false };
 
 function startFight(i) {
-  bossIndex = i; const def = BOSSES[i];
+  bossIndex = i; const def = BOSSES[i]; Z = SIZES[save.hard ? 'hard' : 'normal'];
   if (boss) { // free the old boss, or every retry leaves one behind in graphics memory
     scene.remove(boss.rig.root, boss.rig.shadow); unbake(boss.rig); if (boss.ghost) { scene.remove(boss.ghost.rig.root); unbake(boss.ghost.rig); }
     boss.trail.forEach(t => { scene.remove(t.m); t.m.geometry.dispose(); t.m.material.dispose(); });
@@ -237,7 +239,8 @@ function startFight(i) {
     trail: rig.weapons.map(() => new Trail(SHOW[def.id].glow)), ghost: null, hist: [], orbit: 0 };
   if (def.echo) { boss.ghost = { rig: def.make(true), hit: null }; scene.add(boss.ghost.rig.root); boss.ghost.rig.root.visible = false; }
   scene.add(rig.root, rig.shadow); boss.trail.forEach(t => scene.add(t.m)); rig.shadow.scale.setScalar(rig.shadowSize);
-  dressBoss(boss, scene); boss.storm = 5;
+  dressBoss(boss, scene); boss.storm = 5; const extra = save.hard ? HARD[def.id] : { moves: [], phase2: [] };
+  boss.moves = def.moves.concat(extra.moves); boss.phase2 = extra.phase2.concat(def.phase2); player.rig.root.scale.setScalar(Z.size); player.rig.shadow.scale.setScalar(.45 * Z.size);
   Object.assign(player, { x: 0, z: -5, yaw: 0, hp: 100, lag: 100, st: 'move', t: 0, inv: 0, combo: 0, buf: null, bufT: 0, flasks: FLASKS, walk: 0, amp: 0, hit: false, dx: 0, dz: 0, y: 0, vy: 0, slow: 1 });
   player.rig.mug.visible = false; player.rig.root.visible = true;
   player.rig.cur = {}; for (const n in player.rig.j) if (player.rig.j[n].rotation) player.rig.j[n].rotation.set(0, 0, 0);
@@ -254,7 +257,7 @@ const toBoss = () => Math.atan2(boss.x - player.x, boss.z - player.z);
 function queue(a) { player.buf = a; player.bufT = BUFFER; }
 const pick = l => l[Math.floor(Math.random() * l.length)];
 function beginJump() {
-  const p = player, m = Math.hypot(stick.x, stick.y), a = camYaw + Math.atan2(-stick.x, stick.y), v = m > .2 ? (sprinting() ? SPRINT : RUN * Math.min(1, m)) : 0;
+  const p = player, m = Math.hypot(stick.x, stick.y), a = camYaw + Math.atan2(-stick.x, stick.y), v = m > .2 ? (sprinting() ? Z.sprint : Z.run * Math.min(1, m)) : 0;
   p.st = 'jump'; p.t = 0; p.combo = 0; p.vy = JUMP.v; p.dx = Math.sin(a) * v; p.dz = Math.cos(a) * v; snd.jump(); burst(p.x, .1, p.z, 3, boss.def.stone, 1.2);
 }
 const sprinting = () => rollBtn.down && rollBtn.t > HOLD_TO_SPRINT && Math.hypot(stick.x, stick.y) > .3;
@@ -304,7 +307,7 @@ function stepPlayer(dt) {
     if (!act()) {
       const run = sprinting();
       if (m > .12) {
-        const a = camYaw + Math.atan2(-stick.x, stick.y); speed = (run ? SPRINT : RUN * m) * p.slow;
+        const a = camYaw + Math.atan2(-stick.x, stick.y); speed = (run ? Z.sprint : Z.run * m) * p.slow;
         p.x += Math.sin(a) * speed * dt; p.z += Math.cos(a) * speed * dt;
         // Running turns the body; jogging strafes while facing the boss
         const face = run ? a : toBoss() + wrap(a - toBoss()) * .35;
@@ -315,13 +318,13 @@ function stepPlayer(dt) {
     }
   }
   if (p.st === 'roll') {
-    const full = ROLL.iframes + ROLL.recover, u = Math.min(1, p.t / full), v = ROLL.dist / full * 2.1 * Math.pow(1 - u, 1.1);
+    const full = ROLL.iframes + ROLL.recover, u = Math.min(1, p.t / full), v = Z.roll / full * 2.1 * Math.pow(1 - u, 1.1);
     p.x += p.dx * v * dt; p.z += p.dz * v * dt;
     spin = Math.min(1, p.t / (ROLL.iframes + .05)); spin = spin * (2 - spin) * .35 + spin * .65;
     r.pose(p.t < ROLL.iframes - .06 ? P.tuck : P.idle, p.t < ROLL.iframes - .06 ? 26 : 11);
     if (u >= 1) { p.st = 'move'; p.t = 0; act(); }
   } else if (p.st === 'hop') {
-    const u = p.t / STEP_BACK.time, v = STEP_BACK.dist / STEP_BACK.time * 2 * Math.max(0, 1 - u);
+    const u = p.t / STEP_BACK.time, v = Z.hop / STEP_BACK.time * 2 * Math.max(0, 1 - u);
     p.x += p.dx * v * dt; p.z += p.dz * v * dt; r.pose(P.crouched || (P.crouched = { torso_x: .45, rL_x: -.7, lL_x: .3, rK_x: .9, lK_x: .5, rS_x: .3, lS_x: -.5, y: -.12 }), 20);
     if (u >= 1) { p.st = 'move'; p.t = 0; act(); }
   } else if (p.st === 'swing') {
@@ -331,8 +334,8 @@ function stepPlayer(dt) {
       if (!p.whoosh) { p.whoosh = true; snd.swing(); }
       r.pose(P[s.p[1]], 32);
       if (p.t < s.w + s.a) {
-        if (d > .95) { const v = Math.min(9, (d - .9) / .1); p.x += Math.sin(p.yaw) * v * dt; p.z += Math.cos(p.yaw) * v * dt; }
-        if (!p.hit && d < 1.75 && boss.st !== 'dead' && boss.y - p.y < 1.2 && Math.abs(wrap(toBoss() - p.yaw)) < 1.1) { p.hit = true; hitBoss(s.dmg); }
+        if (d > Z.stop) { const v = Math.min(9, (d - Z.stop + .05) / .1); p.x += Math.sin(p.yaw) * v * dt; p.z += Math.cos(p.yaw) * v * dt; }
+        if (!p.hit && d < Z.reach && boss.st !== 'dead' && boss.y - p.y < 1.2 && Math.abs(wrap(toBoss() - p.yaw)) < 1.1) { p.hit = true; hitBoss(s.dmg); }
       } else if (p.t > s.w + s.a + s.r * .3 && p.buf && p.buf !== 'drink') { p.st = 'move'; if (!act()) p.st = 'swing'; }
     }
     if (p.st === 'swing' && p.t > s.w + s.a + s.r) { p.st = 'move'; p.t = 0; }
@@ -345,14 +348,14 @@ function stepPlayer(dt) {
     if (p.t > 1.05) { p.st = 'move'; p.t = 0; }
   } else if (p.st === 'jump' || p.st === 'plunge') {
     const was = p.y; p.vy -= JUMP.g * dt; p.y = Math.max(0, p.y + p.vy * dt); p.x += p.dx * dt; p.z += p.dz * dt;
-    if (m > .2 && p.st === 'jump') { const a = camYaw + Math.atan2(-stick.x, stick.y); p.dx += (Math.sin(a) * RUN - p.dx) * dt * 1.5; p.dz += (Math.cos(a) * RUN - p.dz) * dt * 1.5; }
+    if (m > .2 && p.st === 'jump') { const a = camYaw + Math.atan2(-stick.x, stick.y); p.dx += (Math.sin(a) * Z.run - p.dx) * dt * 1.5; p.dz += (Math.cos(a) * Z.run - p.dz) * dt * 1.5; }
     p.yaw += wrap(toBoss() - p.yaw) * damp(10, dt);
     if (p.st === 'jump') {
       r.pose(P.leapUp, 14);
       if (p.buf === 'swing' && p.y > .25) { p.buf = null; p.st = 'plunge'; p.air = 0; p.hit = false; snd.swing(); const d = distTo() - boss.rig.r; if (d < 4) { const v = clamp((d - .8) / .4, 0, 7), a = toBoss(); p.dx = Math.sin(a) * v; p.dz = Math.cos(a) * v; } }
     } else {
       p.air += dt; r.pose(p.air < .1 ? P.up : P.down, 30);
-      if (!p.hit && p.air > .08 && distTo() - boss.rig.r < 1.9 && boss.y - p.y < 1.45 && boss.st !== 'dead') { p.hit = true; hitBoss(PLUNGE.dmg, 2); }
+      if (!p.hit && p.air > .08 && distTo() - boss.rig.r < Z.reach + .15 && boss.y - p.y < 1.45 && boss.st !== 'dead') { p.hit = true; hitBoss(PLUNGE.dmg, 2); }
     }
     if (p.y <= 0 && was > 0) { snd.land(); burst(p.x, .1, p.z, 4, boss.def.stone, 1.3); const heavy = p.st === 'plunge'; p.st = heavy ? 'land' : 'move'; p.t = 0; if (!heavy) act(); }
   } else if (p.st === 'land') { r.pose(P.down, 20); if (p.t > .34) { p.st = 'move'; p.t = 0; act(); }
@@ -367,10 +370,10 @@ function stepPlayer(dt) {
   if (p.st !== 'jump' && p.st !== 'plunge' && p.y > 0) p.y = Math.max(0, p.y - 9 * dt); // knocked out of the air
   r.mug.visible = p.st === 'drink' && !p.tossed; if (r.mug.visible) { r.mug.rotation.x = 1.6; r.mug.position.y = -.03; }
   // Keep bodies apart and inside the ring
-  const d = distTo(), min = boss.rig.r + .4;
+  const d = distTo(), min = boss.rig.r + Z.body;
   if (d < min && boss.y < .8 && boss.st !== 'dead') { const k = (min - d) / (d || 1); p.x += (p.x - boss.x) * k; p.z += (p.z - boss.z) * k; }
   confine(p, ARENA);
-  p.vx = (p.x - px) / dt; p.vz = (p.z - pz) / dt; { const v = Math.hypot(p.vx, p.vz); if (v > RUN) { p.vx *= RUN / v; p.vz *= RUN / v; } }
+  p.vx = (p.x - px) / dt; p.vz = (p.z - pz) / dt; { const v = Math.hypot(p.vx, p.vz); if (v > Z.run) { p.vx *= Z.run / v; p.vz *= Z.run / v; } }
   r.root.position.set(p.x, p.y, p.z); r.root.rotation.y = p.yaw; r.shadow.position.set(p.x, .1, p.z);
   r.update(dt); r.j.spin.rotation.x = spin * Math.PI * 2;
   stride(p, r, speed, 2.5, dt); sway(r, speed, dt);
@@ -408,12 +411,12 @@ function hitBoss(dmg, weight = 1) {
     return;
   }
   b.poise += down ? 0 : weight;
-  if (!down && b.poise >= b.def.stagger && !b.jump) { b.poise = 0; b.st = 'stun'; b.t = 0; snd.stun(); say('Staggered'); }
+  if (!save.hard && !down && b.poise >= b.def.stagger && !b.jump) { b.poise = 0; b.st = 'stun'; b.t = 0; snd.stun(); say('Staggered'); }
   if (!b.two && b.hp < b.def.hp * .55) { b.two = true; b.first2 = true; bark('b', LORE[b.def.id].two); if (b.def.orbit) b.orbit = b.def.orbit; burst(b.x, 1.8, b.z, 20, b.def.light, 4); shake = .5; snd.quake(); snd.rise(); music.rise(); flash(.65); stage.seal = 1; b.storm = 7; }
 }
 function pickMove() {
-  const b = boss, d = distTo(), pool = b.two ? b.def.moves.concat(b.def.phase2) : b.def.moves;
-  if (b.first2) { b.first2 = false; return b.def.phase2[0]; }
+  const b = boss, d = distTo(), pool = b.two ? b.moves.concat(b.phase2) : b.moves;
+  if (b.first2) { b.first2 = false; return b.phase2[0]; }
   const ok = pool.filter(m => d >= m.near && d <= m.far), list = ok.length > 1 ? ok.filter(m => m.id !== b.last) : ok;
   if (!list.length) return null;
   let n = Math.random() * list.reduce((s, m) => s + m.wt, 0);
@@ -478,7 +481,7 @@ function stepBoss(dt) {
       r.pose(S[s.p[1]], 12); if (t > s.w + s.a + s.r * .55) r.pose(idle, 6);
       if (t > s.w + s.a + s.r) {
         if (b.i + 1 < b.mv.s.length) beginStrike(b.i + 1);
-        else { b.st = 'rest'; b.t = rnd(...D.rest) * (b.two ? .75 : 1); b.side = Math.random() < .5 ? -1 : 1; }
+        else { b.st = 'rest'; b.t = rnd(...D.rest) * (b.two ? .75 : 1) * Z.rest; b.side = Math.random() < .5 ? -1 : 1; }
       }
     }
     if (!s.beam || b.s !== s) ray.on = ray.m.visible = false;
@@ -505,7 +508,8 @@ function stepGhost(dt, live) { // his past self repeats everything, one breath l
 function aimRay(s, u, power) {
   const b = boss, a = b.yaw + (u - .5) * 2.5 * s.beam, len = 22; ray.on = power === 1; ray.yaw = a;
   ray.m.visible = true; ray.m.material.opacity = power * .85; ray.m.scale.set(power === 1 ? .28 : .07, power === 1 ? .28 : .05, len);
-  ray.m.position.set(b.x + Math.sin(a) * len / 2, .42, b.z + Math.cos(a) * len / 2); ray.m.rotation.y = a;
+  ray.both = s.arms === 2; const mid = ray.both ? 0 : len / 2; if (ray.both) ray.m.scale.z = len * 2;
+  ray.m.position.set(b.x + Math.sin(a) * mid, .42, b.z + Math.cos(a) * mid); ray.m.rotation.y = a;
 }
 const SPIKES = { cone: new T.ConeGeometry(1, 1, 7), blade: fuse([[CONE, 0xffffff, [.7, .5, .25], [0, .25, 0]], [BOX, 0xe0e0f0, [.5, .6, .16], [0, -.2, 0]]]), bell: G.bell(), flame: fuse([[CONE, 0xffffff, [1.5, 1, 1.5]], [CONE, 0xffd0a0, [.8, .7, .8], [.5, -.12, .2]], [CONE, 0xffd0a0, [.8, .8, .8], [-.45, -.1, -.3]]]), rock: fuse([[ORB, 0xffffff, [1.7, 1, 1.5]], [CONE, 0xe8e8d8, [.9, 1, .9], [.4, 0, .2], [0, 0, -.2]]]) };
 function pickSpike(def) { const g = SPIKES[{ orm: 'rock', brannoch: 'bell', gorrum: 'rock', halvard: 'blade', king: 'blade', aun: 'blade', sevrin: 'flame' }[def.id] || 'cone']; marks.forEach(m => { m.spike.geometry = g; }); }
@@ -529,7 +533,7 @@ function launch(s) {
   if (s.bolts) {
     snd.bolt(); sparkAt(b.x + Math.sin(a) * .8, 1.6 + b.y, b.z + Math.cos(a) * .8, 2.6, s.c || 0xffffff);
     for (let i = 0; i < s.bolts; i++) {
-      const o = bolts.find(q => !q.on); if (!o) break; const k = a + (s.turn || 0) + (i - (s.bolts - 1) / 2) * (s.gap || .3), v = s.v || 11.5, z = (s.size || .6);
+      const o = bolts.find(q => !q.on); if (!o) break; const k = a + (s.turn || 0) + (s.twist || 0) * (b.t - s.w) + (i - (s.bolts - 1) / 2) * (s.gap || .3), v = s.v || 11.5, z = (s.size || .6);
       Object.assign(o, { on: true, x: b.x + Math.sin(a) * .9, z: b.z + Math.cos(a) * .9, vx: Math.sin(k) * v, vz: Math.cos(k) * v, t: s.life || 26 / v, dmg: s.dmg, home: s.home || 0, size: z });
       o.m.visible = true; o.m.material.color.set(s.c || 0xffc48a); o.m.scale.set(v > 13.5 ? .14 : z, v > 13.5 ? .14 : z, v > 13.5 ? 1.5 : z); o.m.rotation.set(0, k, 0);
     }
@@ -541,6 +545,8 @@ function launch(s) {
     for (let i = 0; i < n; i++) {
       if (m.how === 'chase') later(i * m.gap, () => putMark(player.x, player.z, m, s.dmg, m.wait));
       else if (m.how === 'line') { const bx = b.x, bz = b.z; later(i * m.gap, () => putMark(bx + Math.sin(a) * (4.6 + i * 2.2), bz + Math.cos(a) * (4.6 + i * 2.2), m, 24, m.wait)); }
+      else if (m.how === 'star') { const bx = b.x, bz = b.z; later(i * m.gap, () => { for (let q = 0; q < m.arms; q++) { const t = a + (q + (i % 2) * .5) / m.arms * 6.2832, R = 2.6 + i * 2.7; putMark(bx + Math.sin(t) * R, bz + Math.cos(t) * R, m, s.dmg, m.wait); } }); } // spokes out from the boss
+      else if (m.how === 'spiral') later(i * m.gap, () => { const t = turn + i * 1.05, R = i * .42; putMark(x0 + Math.sin(t) * R, z0 + Math.cos(t) * R, m, s.dmg, m.wait); }); // unwinds from where you stood
       else if (m.how === 'rain') later(i * m.gap, () => { const q = Math.random() * 6.28, R = i % 3 ? rnd(1.8, 5) : 0; putMark(player.x + Math.sin(q) * R, player.z + Math.cos(q) * R, m, s.dmg, m.wait); });
       else { const q = turn + i / n * 6.28; putMark(x0 + Math.sin(q) * 3, z0 + Math.cos(q) * 3, m, s.dmg, m.wait); if (!i) putMark(x0, z0, m, s.dmg, m.wait + .75); } // a ring of spikes, then the middle
     }
@@ -553,11 +559,11 @@ function launch(s) {
   if (s.rng || s.blast) { snd.foe(); if (s.a < .45) slash(b, s, SHOW[b.def.id].glow); }
   if (s.quake || s.ring) { stage.seal = .7; sparkAt(b.x + Math.sin(a) * 2, .5, b.z + Math.cos(a) * 2, 4.5, SHOW[b.def.id].glow); }
   if (s.quake) { snd.quake(); shake = Math.max(shake, .22); burst(b.x + Math.sin(a) * 2, .2, b.z + Math.cos(a) * 2, 12, b.def.stone, 2.8); }
-  if (s.ring) { const o = rings.find(q => !q.on) || rings[0]; Object.assign(o, { on: true, x: b.x, z: b.z, r: s.blast || s.rng, dmg: s.dmg * .8, hit: false }); o.m.visible = true; }
+  if (s.ring) { const o = rings.find(q => !q.on) || rings[0]; Object.assign(o, { on: true, x: b.x, z: b.z, r: s.blast || s.rng || 3, dmg: s.dmg * .8, hit: false }); o.m.visible = true; }
 }
 function toss() { // empties stay on the battlefield
   const p = player, o = cans.find(c => !c.live) || cans[0], a = p.yaw + 1.9;
-  Object.assign(o, { live: true, x: p.x + Math.sin(a) * .4, y: 1.6, z: p.z + Math.cos(a) * .4, vx: Math.sin(a) * 2.6, vy: 2.6, vz: Math.cos(a) * 2.6, spin: 13 }); o.m.visible = true; o.m.rotation.set(0, a, 0);
+  Object.assign(o, { live: true, x: p.x + Math.sin(a) * .4, y: 1.6 * Z.size, z: p.z + Math.cos(a) * .4, vx: Math.sin(a) * 2.6, vy: 2.6, vz: Math.cos(a) * 2.6, spin: 13 }); o.m.visible = true; o.m.scale.setScalar(Z.size); o.m.rotation.set(0, a, 0);
 }
 function stepHazards(dt) {
   for (const o of cans) if (o.live && o.spin) {
@@ -574,7 +580,7 @@ function stepHazards(dt) {
   }
   for (const o of bolts) if (o.on) {
     if (o.home && o.t > 1) { const v = Math.hypot(o.vx, o.vz), w = Math.atan2(o.vx, o.vz), k = w + clamp(wrap(Math.atan2(p.x - o.x, p.z - o.z) - w), -o.home * dt, o.home * dt); o.vx = Math.sin(k) * v; o.vz = Math.cos(k) * v; }
-    o.x += o.vx * dt; o.z += o.vz * dt; o.t -= dt; o.m.position.set(o.x, Math.max(1.05, o.size * .5), o.z); o.m.rotation.z += 9 * dt;
+    o.x += o.vx * dt; o.z += o.vz * dt; o.t -= dt; o.m.position.set(o.x, Math.max(Z.shot, o.size * .5), o.z); o.m.rotation.z += 9 * dt;
     if (p.y < 1.1 && Math.hypot(p.x - o.x, p.z - o.z) < .3 + o.size * .5 && hurtPlayer(o.dmg, o.x, o.z)) o.t = 0;
     if (o.t <= 0) o.on = o.m.visible = false;
   }
@@ -595,7 +601,7 @@ function stepHazards(dt) {
   p.slow = slow;
   if (ray.on) { // shin-high: jump it, or roll into it
     const dx = p.x - boss.x, dz = p.z - boss.z, along = dx * Math.sin(ray.yaw) + dz * Math.cos(ray.yaw), off = Math.abs(dx * Math.cos(ray.yaw) - dz * Math.sin(ray.yaw));
-    if (along > 0 && off < .38 && p.y < .45 && !boss.hit) boss.hit = hurtPlayer(boss.s.dmg, boss.x, boss.z);
+    if ((along > 0 || ray.both) && off < .38 && p.y < .45 && !boss.hit) boss.hit = hurtPlayer(boss.s.dmg, boss.x, boss.z);
   }
   if (chain.on) {
     chain.t += dt; const c = chain, L = c.t < .42 ? Math.min(12, c.t * 30) : 12 * (1 - (c.t - .42) / .25), s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = Math.max(.1, L);
@@ -620,12 +626,12 @@ function step(dt) {
 }
 function follow(dt) { // the camera never leaves the boss
   camYaw += wrap(toBoss() - camYaw) * damp(9, dt);
-  const s = Math.sin(camYaw), c = Math.cos(camYaw), d = distTo(), back = 4.9, up = 2.35;
+  const s = Math.sin(camYaw), c = Math.cos(camYaw), d = distTo(), back = Z.back, up = Z.up;
   shake = Math.max(0, shake - dt); const q = shake * .35;
   // a little over the right shoulder, so the player does not cover the boss
   cam.position.set(player.x - s * back - c * .95 + rnd(-q, q), up + rnd(-q, q), player.z - c * back + s * .95 + rnd(-q, q));
   sun.position.set(-s * 5 + c * 5, 8, -c * 5 - s * 5); // light from over the shoulder, so tells stay readable
-  const m = Math.min(d, 9) * .5; cam.lookAt(player.x + s * m - c * .3, 1.25 + Math.min(1.1, boss.y * .22) + player.y * .25, player.z + c * m + s * .3);
+  const m = Math.min(d, 9) * .5; cam.lookAt(player.x + s * m - c * .3, Z.look + Math.min(1.1, boss.y * .22) + player.y * .25, player.z + c * m + s * .3);
   boss.rig.j.torso.getWorldPosition(V1); lock.position.copy(V1); lock.position.y += .3; lock.quaternion.copy(cam.quaternion);
   lock.scale.setScalar(.5 + d * .1); lock.visible = boss.st !== 'dead' && mode === 'fight';
 }
@@ -728,7 +734,7 @@ function talkCam(dt) { // plain cuts between speakers, with a slow push in
   const s = Math.sin(o.yaw), k = Math.cos(o.yaw), side = mine ? .85 : .75;
   sun.position.set(s * 6 + k * 4, 7, k * 6 - s * 4);
   if (c.who === 'n') { const mx = (player.x + boss.x) / 2, mz = (player.z + boss.z) / 2; cam.position.set(mx + 9 - c.push, 3.2, mz - 6); cam.lookAt(mx, 1.6, mz); return; }
-  const low = !mine && boss.st === 'dead', e = (mine ? 1.73 : boss.rig.eye) * (low ? .7 : 1) + (mine ? 0 : boss.y), far = (mine ? 2.3 : 1.2 + boss.rig.eye * 1.05 + (boss.rig.beast ? 2.4 : 0)) * (1 - c.push * .12);
+  const low = !mine && boss.st === 'dead', e = (mine ? 1.73 * Z.size : boss.rig.eye) * (low ? .7 : 1) + (mine ? 0 : boss.y), far = (mine ? 2.3 * Z.size : 1.2 + boss.rig.eye * 1.05 + (boss.rig.beast ? 2.4 : 0)) * (1 - c.push * .12);
   cam.position.set(o.x + s * far + k * side * far * .45, e * .98 + .1, o.z + k * far - s * side * far * .45); cam.lookAt(o.x, e * .84, o.z);
 }
 function enter(i) { startFight(i); layStage(); music.play('m_' + BOSSES[i].id, { hush: true, level: .5 }); talk(LORE[BOSSES[i].id].intro, () => { mode = 'fight'; music.hush(false); music.volume(.8); $('hud').hidden = false; camYaw = toBoss(); wake(); }); }
@@ -739,7 +745,9 @@ function layStage() { // stand both of them still, facing each other
 }
 function home() {
   music.stop(.6); mode = 'home'; for (const id of ['hud', 'pz', 'end', 'talk', 'book', 'film']) $(id).hidden = true; $('home').hidden = false; const at = nextUp();
-  $('list').innerHTML = BOSSES.map((b, i) => `<button class="row" data-i="${i}" ${open(i) ? '' : 'disabled'}><span>${open(i) ? b.name : 'A keeper further on'}</span><small>${save.beat[b.id] ? 'Defeated' : open(i) ? 'Fight' : 'Locked'}</small></button>`).join('');
+  $('dN').classList.toggle('on', !save.hard); $('dH').classList.toggle('on', save.hard);
+  $('tip').textContent = save.hard ? 'Arny is smaller, bosses never stagger, and they all know more attacks.' : 'Roll through swings. Jump shockwaves and low sweeps. Attack in the air to plunge.';
+  $('list').innerHTML = BOSSES.map((b, i) => `<button class="row" data-i="${i}" ${open(i) ? '' : 'disabled'}><span>${open(i) ? b.name : 'A keeper further on'}</span><small>${beaten()[b.id] ? 'Defeated' : open(i) ? 'Fight' : 'Locked'}</small></button>`).join('');
   const el = $('list').children[at]; $('list').scrollTop = Math.max(0, el.offsetTop - $('list').offsetTop - 56);
   $('oF').textContent = save.fps === 60 ? '60 fps' : '30 fps, cooler'; $('oM').textContent = 'Music ' + (save.music ? 'on' : 'off'); $('oS').textContent = 'Sound ' + (save.sound ? 'on' : 'off'); $('oV').textContent = 'Vibration ' + (save.buzz ? 'on' : 'off');
   poster();
@@ -747,9 +755,9 @@ function home() {
 let bookAt = 0;
 function book() {
   $('home').hidden = true; $('book').hidden = false; mode = 'book';
-  music.stop(.6); $('film').hidden = true; const all = BOSSES.every(b => save.beat[b.id]), para = l => l.filter(x => x[0] === 'n').map(x => `<p>${x[1]}</p>`).join('');
+  music.stop(.6); $('film').hidden = true; const all = BOSSES.every(b => known(b.id)), para = l => l.filter(x => x[0] === 'n').map(x => `<p>${x[1]}</p>`).join('');
   const page = (id, title, gave, text) => `<article><button class="plate" data-f="${id}" aria-label="Watch ${title}"><img loading="lazy" src="art/${SCENES[id][0].art}.webp" alt=""><img loading="lazy" src="art/${SCENES[id][0].art}f.webp" alt=""><span>Watch</span></button><div><h2>${title}</h2>${gave ? `<p class="gave">Gave the fire ${gave}</p>` : ''}${text}</div></article>`;
-  $('pages').innerHTML = page('prologue', 'The Stillness', '', para(PROLOGUE)) + page('cans', 'The cans', '', `<p>${CANS}</p>`) + BOSSES.map((b, i) => save.beat[b.id] ? page(b.id, b.name, LORE[b.id].gave, `<p>${LORE[b.id].tale}</p>`) : open(i) ? `<article><div><h2>${b.name}</h2><p class="gave">Defeat this keeper to see the page.</p></div></article>` : '').join('') + (all ? page('epilogue', 'Morning', '', para(EPILOGUE)) : '');
+  $('pages').innerHTML = page('prologue', 'The Stillness', '', para(PROLOGUE)) + page('cans', 'The cans', '', `<p>${CANS}</p>`) + BOSSES.map((b, i) => known(b.id) ? page(b.id, b.name, LORE[b.id].gave, `<p>${LORE[b.id].tale}</p>`) : open(i) ? `<article><div><h2>${b.name}</h2><p class="gave">Defeat this keeper to see the page.</p></div></article>` : '').join('') + (all ? page('epilogue', 'Morning', '', para(EPILOGUE)) : '');
   $('pages').scrollTop = bookAt;
 }
 function poster() { // one still picture behind the menu
@@ -763,7 +771,7 @@ function poster() { // one still picture behind the menu
 function finish() {
   const won = boss.st === 'dead' && player.st !== 'dead', L = LORE[boss.def.id];
   if (won && !boss.gone) { // last words first, then the body falls
-    save.beat[boss.def.id] = 1; store(); player.yaw = toBoss(); player.rig.root.rotation.y = player.yaw; player.y = 0; player.rig.root.position.y = 0; boss.yaw = Math.atan2(player.x - boss.x, player.z - boss.z); boss.rig.root.rotation.y = boss.yaw; boss.y = 0; boss.rig.root.position.y = 0; player.rig.j.spin.rotation.x = 0;
+    beaten()[boss.def.id] = 1; store(); player.yaw = toBoss(); player.rig.root.rotation.y = player.yaw; player.y = 0; player.rig.root.position.y = 0; boss.yaw = Math.atan2(player.x - boss.x, player.z - boss.z); boss.rig.root.rotation.y = boss.yaw; boss.y = 0; boss.rig.root.position.y = 0; player.rig.j.spin.rotation.x = 0;
     music.play(`m_${boss.def.id}L`, { level: .45 });
     talk(L.outro, () => { boss.gone = true; player.st = 'move'; player.hp = Math.max(1, player.hp); mode = 'fight'; $('hud').hidden = false; endT = 1.3; burst(boss.x, 1.4, boss.z, 24, boss.def.trail || 0xffb066, 4); snd.quake(); wake(); });
     return;
@@ -790,6 +798,7 @@ $('tS').onclick = skipTalk; $('talk').addEventListener('click', e => { if (e.tar
 $('fS').onclick = endFilm; $('film').addEventListener('click', e => { if (e.target.id !== 'fS') tapFilm(); });
 $('pages').onclick = e => { const b = e.target.closest('.plate'); if (b) { bookAt = $('pages').scrollTop; playFilm(b.dataset.f, book); } };
 $('oM').onclick = () => { save.music = !save.music; store(); wakeAudio(); home(); };
+for (const [id, v] of [['dN', false], ['dH', true]]) $(id).onclick = () => { if (save.hard !== v) { save.hard = v; store(); home(); } };
 $('oB').onclick = () => { bookAt = 0; book(); }; $('bX').onclick = home;
 $('oF').onclick = () => { save.fps = save.fps === 60 ? 30 : 60; store(); home(); };
 $('oS').onclick = () => { save.sound = !save.sound; store(); wakeAudio(); home(); };

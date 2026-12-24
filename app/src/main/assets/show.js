@@ -90,7 +90,7 @@ const SHOW = {
       add(gate, SOLID, 2, (o, i) => { around(o, i * Math.PI, 27, 0); }, true);
       const bowl = fuse([[cyl(.12, .2, 6), 0x3a2d22, [1, 2.6, 1], [0, 1.3, 0]], [cyl(.75, .35, 8), 0xd9a441, [1, .5, 1], [0, 2.7, 0]]]); add(bowl, SOLID, 8, (o, i) => around(o, i * .785 + .39, 18.6, 0), true);
       add(G.flameLight(), GLOW, 8, (o, i, t, k) => { around(o, i * .785 + .39, 18.6, 2.85); const f = 1 + .2 * Math.sin(t * 11 + i * 2) + .1 * Math.sin(t * 23 + i); o.scale.set(1.5 + k, (1.9 + 3.4 * k) * f, 1.5 + k); }); },
-    ride(add) { const s = fuse([[cyl(.42, .42, 6), 0x9a8462, [1, .09, 1], [0, 0, 0], [Math.PI / 2, 0, 0]], [cyl(.16, .16, 6), 0xffc060, [1, .14, 1], [0, 0, 0], [Math.PI / 2, 0, 0]]]); add(s, SOLID, 6, (o, i, t, k) => { around(o, t * (.6 + k) + i * 1.047, 2.3 + .2 * k, 2.1 + .3 * Math.sin(t * 1.6 + i)); o.scale.setScalar(1.1 + .35 * k); }); } },
+    ride(add) { const s = fuse([[cyl(.42, .42, 6), 0x9a8462, [1, .09, 1], [0, 0, 0], [Math.PI / 2, 0, 0]], [cyl(.16, .16, 6), 0xffc060, [1, .14, 1], [0, 0, 0], [Math.PI / 2, 0, 0]]]); add(s, SOLID, 6, (o, i, t, k) => { around(o, t * (.6 + k) + i * 1.047, 2.1 + .3 * k, 3.35 + .15 * Math.sin(t * 1.6 + i)); o.scale.setScalar(1.1 + .35 * k); }); } },
   brannoch: { glow: 0xffe2a0, motes: [0xffffff, 0xbfd8ff, [.4, -.9, .2], 1.2, 0, .1, 0],
     arena(g, add) {
       const frame = fuse([[BOX, 0x55607c, [.8, 9.6, .8], [-2.6, 4.8, 0]], [BOX, 0x55607c, [.8, 9.6, .8], [2.6, 4.8, 0]], [BOX, 0x6b7796, [6.4, .9, 1.1], [0, 9.6, 0]]]); add(frame, SOLID, 8, (o, i) => around(o, i * .785, 22, 0), true);

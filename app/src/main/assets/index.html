@@ -50,6 +50,11 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-actio
 #pz{align-items:flex-start}
 #msg{position:absolute;left:0;right:0;top:13%;text-align:center;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .4s}
 #bJump{width:76px;height:76px;right:max(28px,env(safe-area-inset-right));bottom:188px}
+#top{display:flex;align-items:center;gap:26px;flex-wrap:wrap}
+#diff{display:flex;border:1px solid #f6ead666}
+#diff button{min-height:46px;padding:0 20px}
+#diff .on{background:#f6ead6;color:#1d1713}
+#diff #dH.on{background:#c2333a;color:#fff}
 #list{overflow-y:auto;touch-action:pan-y;max-height:max(150px,calc(100vh - 220px));flex:0 1 auto}
 #list .row{touch-action:pan-y;flex:none}
 #talk{position:fixed;inset:0}
@@ -104,8 +109,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-actio
   <div id="foe"><b id="bn"></b><div class="bar"><i class="lag" id="bhl"></i><i id="bhp"></i></div></div>
 </div>
 <div id="home" class="menu">
-  <h1>Last Ember</h1>
-  <p>Roll through swings. Jump shockwaves and low sweeps. Attack in the air to plunge.</p>
+  <div id="top"><h1>Last Ember</h1><div id="diff"><button id="dN">Normal</button><button id="dH">Hard</button></div></div>
+  <p id="tip"></p>
   <div id="list"></div>
   <div class="opts"><button id="oB">Chronicle</button><button id="oF"></button><button id="oM"></button><button id="oS"></button><button id="oV"></button></div>
 </div>
@@ -135,6 +140,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-actio
 <script src="three.min.js"></script>
 <script src="rig.js"></script>
 <script src="bosses.js"></script>
+<script src="hard.js"></script>
 <script src="show.js"></script>
 <script src="lore.js"></script>
 <script src="scenes.js"></script>

@@ -8,6 +8,7 @@ Twelve boss fights with a permanent lock-on, a timed roll and a jump. Arny, a dr
 
 The game is in `app/src/main/assets`: `game.js` has the tuning numbers at the top, `bosses.js` has the bosses, `lore.js` has every line of dialogue and the voices, `rig.js` has the models. Open `index.html` in a desktop browser to try it (WASD, Space, J attack, K beer, L jump).
 
+- `hard.js`: Hard mode. Arny's size and speeds per difficulty, and three extra attacks per boss. Bosses never stagger there.
 - `show.js`: each keeper's arena effects. `film.js`: music and painted scenes. `scenes.js`: which painting goes with which line.
 - `audio/` holds music (`m_`) and narration (`v_`) as Opus inside small scripts, because a WebView can load its own scripts but not fetch its own files. `art/` holds the paintings, back and front layers.
 - `tools/` has the programs that made them: `songs.py` (all music, written as notes), `pics*.py` and `paint.c` (paintings), `voice.py` (narrator), `pack.py`. Paths in them are from the machine they ran on.
