@@ -3,8 +3,8 @@
    covers exactly the ground it always did, so each one is bigger next to him. Bosses never stagger, rest less, and know these extra attacks:
    `moves` from the start, `phase2` after half health. Strike fields are explained in bosses.js. */
 const SIZES = {
-  normal: { size: 1, run: 4.5, sprint: 6.7, roll: 4.4, hop: 2.1, reach: 1.75, stop: .95, body: .4, rest: 1, back: 4.9, up: 2.35, look: 1.25, shot: 1.05 },
-  hard: { size: .8, run: 4.25, sprint: 6.6, roll: 4.0, hop: 1.9, reach: 1.6, stop: .8, body: .34, rest: .75, back: 4.45, up: 2.0, look: 1.3, shot: .95 },
+  normal: { size: 1, run: 4.5, sprint: 6.7, roll: 3.9, hop: 2.1, reach: 1.75, stop: .95, body: .4, rest: 1, back: 4.9, up: 2.35, look: 1.25, shot: 1.05 },
+  hard: { size: .8, run: 4.25, sprint: 6.6, roll: 3.55, hop: 1.9, reach: 1.6, stop: .8, body: .34, rest: .75, back: 4.45, up: 2.0, look: 1.3, shot: .95 },
 };
 const HARD = {
   orm: {

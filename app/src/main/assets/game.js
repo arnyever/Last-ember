@@ -7,7 +7,7 @@ const ROLL = { iframes: 13 * FR, recover: 8 * FR };
 const STEP_BACK = { time: 0.45 };   // no direction held: a hop with no invincibility
 const JUMP = { v: 6.7, g: 17 };                // clears shockwaves, rays and low sweeps
 const PLUNGE = { dmg: 20 };                    // attack in the air
-const HOLD_TO_SPRINT = 0.26;                             // the roll fires when the button is released before this
+const HOLD_TO_SPRINT = 0.26;                             // the roll fires on the press; keep holding this long and he comes out of it sprinting
 const BUFFER = 0.4;                                      // an early press is remembered this long
 const ARENA = 16;                                       // speeds and reach are in hard.js, one set per difficulty
 const SWINGS = [
@@ -15,6 +15,10 @@ const SWINGS = [
   { w: .17, a: .1, r: .36, p: ['left', 'right'], dmg: 10 },
   { w: .27, a: .11, r: .5, p: ['up', 'down'], dmg: 16 },
 ];
+/* Attack during a roll and he comes out of the tumble already swinging. The blade winds up over the last
+   quarter turn from `from` seconds in, the roll keeps carrying him, and its invincible frames still run their course. */
+const ROLL_SWING = { from: .33, w: .14, a: .16, r: .34, p: ['lowR', 'left'], dmg: 12, rolling: true };
+const JUMP_ONLY = 0x35dcff;                              // the colour of attacks that a roll cannot get through
 const FLASKS = 5, HEAL = 48;
 // Point blades along the swing instead of straight up.
 for (const n of ['right', 'left', 'stab']) P[n].rH_x = 1.25;
@@ -72,6 +76,7 @@ const snd = {
   end() { tone(98, 96, 2.2, .35, 'triangle'); tone(147, 145, 2.2, .2, 'triangle'); },
 };
 Object.assign(snd, {
+  omen() { tone(520, 1040, .28, .22, 'triangle'); tone(780, 1560, .28, .12, 'triangle'); }, // jump this one
   rise() { tone(60, 420, .9, .3, 'sawtooth'); hiss(200, 3000, .9, .5); }, // a keeper changes
   jump() { hiss(400, 900, .16, .35); }, land() { hiss(260, 90, .14, .45); tone(90, 45, .1, .3); }, empty() { tone(110, 85, .13, .35, 'square'); },
   clang() { tone(1900, 1500, .4, .22, 'triangle'); tone(2850, 2500, .3, .14); hiss(4000, 2500, .08, .5); }, chain() { for (let i = 0; i < 4; i++) setTimeout(() => hiss(2600, 1800, .05, .4, 3), i * 60); },
@@ -209,12 +214,13 @@ const zones = Array.from({ length: 8 }, () => ({ m: flat(new T.RingGeometry(.05,
 zones.forEach(z => { z.m.material.wireframe = true; });
 const ray = { m: flat(BOX, 0xe9d4ff, .85), on: false }, chain = { m: flat(BOX, 0xb98a5e, 1), on: false };
 const orbs = Array.from({ length: 4 }, () => { const g = new T.Group(); part(g, BOX, 0xd9b451, .4, .06, .1, 0, 0, 0); part(g, BOX, 0x9a86c9, .1, 1.1, .03, 0, -.6, 0, 0x2a1450); g.visible = false; scene.add(g); return g; });
+const omen = { fill: flat(discGeo, JUMP_ONLY, .4), hoop: flat(hoopGeo, JUMP_ONLY, .95) }; // gathers under a boss before a jump-only attack
 const cans = Array.from({ length: FLASKS }, () => { const m = makeCan(); m.visible = false; scene.add(m); return { m, live: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 }; });
 let pending = []; // things that happen a moment later, in game time
 const later = (t, fn) => pending.push({ t, fn });
 function clearHazards() {
   rings.concat(bolts, zones).forEach(o => { o.on = o.m.visible = false; }); marks.forEach(o => { o.on = o.fill.visible = o.hoop.visible = o.spike.visible = false; });
-  ray.on = ray.m.visible = chain.on = chain.m.visible = false; orbs.forEach(o => { o.visible = false; }); pending = [];
+  omen.fill.visible = omen.hoop.visible = false; ray.on = ray.m.visible = chain.on = chain.m.visible = false; orbs.forEach(o => { o.visible = false; }); pending = [];
 }
 const lock = new T.Mesh(new T.CircleGeometry(.07, 12), new T.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, fog: false }));
 lock.renderOrder = 9; scene.add(lock);
@@ -241,7 +247,7 @@ function startFight(i) {
   scene.add(rig.root, rig.shadow); boss.trail.forEach(t => scene.add(t.m)); rig.shadow.scale.setScalar(rig.shadowSize);
   dressBoss(boss, scene); boss.storm = 5; const extra = save.hard ? HARD[def.id] : { moves: [], phase2: [] };
   boss.moves = def.moves.concat(extra.moves); boss.phase2 = extra.phase2.concat(def.phase2); player.rig.root.scale.setScalar(Z.size); player.rig.shadow.scale.setScalar(.45 * Z.size);
-  Object.assign(player, { x: 0, z: -5, yaw: 0, hp: 100, lag: 100, st: 'move', t: 0, inv: 0, combo: 0, buf: null, bufT: 0, flasks: FLASKS, walk: 0, amp: 0, hit: false, dx: 0, dz: 0, y: 0, vy: 0, slow: 1 });
+  Object.assign(player, { x: 0, z: -5, yaw: 0, hp: 100, lag: 100, st: 'move', t: 0, inv: 0, combo: 0, buf: null, next: null, rolled: false, bufT: 0, flasks: FLASKS, walk: 0, amp: 0, hit: false, dx: 0, dz: 0, y: 0, vy: 0, slow: 1 });
   player.rig.mug.visible = false; player.rig.root.visible = true;
   player.rig.cur = {}; for (const n in player.rig.j) if (player.rig.j[n].rotation) player.rig.j[n].rotation.set(0, 0, 0);
   $('msg').style.opacity = 0;
@@ -254,7 +260,9 @@ function startFight(i) {
 const distTo = () => Math.hypot(player.x - boss.x, player.z - boss.z);
 const toBoss = () => Math.atan2(boss.x - player.x, boss.z - player.z);
 
-function queue(a) { player.buf = a; player.bufT = BUFFER; }
+function queue(a) { // attack tapped right behind a roll that has not started yet: keep both
+  const p = player; p.next = a === 'swing' && p.buf === 'roll' ? a : null; if (!p.next) p.buf = a; p.bufT = BUFFER;
+}
 const pick = l => l[Math.floor(Math.random() * l.length)];
 function beginJump() {
   const p = player, m = Math.hypot(stick.x, stick.y), a = camYaw + Math.atan2(-stick.x, stick.y), v = m > .2 ? (sprinting() ? Z.sprint : Z.run * Math.min(1, m)) : 0;
@@ -264,10 +272,10 @@ const sprinting = () => rollBtn.down && rollBtn.t > HOLD_TO_SPRINT && Math.hypot
 
 function beginRoll() {
   const p = player, m = Math.hypot(stick.x, stick.y);
-  p.t = 0; p.combo = 0;
+  p.t = 0; p.combo = 0; p.buf = p.next; p.next = null; p.bufT = BUFFER;
   if (m > .25) { // direction is read once, relative to the camera, and cannot change mid-roll
     const a = camYaw + Math.atan2(-stick.x, stick.y);
-    p.st = 'roll'; p.dx = Math.sin(a); p.dz = Math.cos(a); p.yaw = a; p.inv = ROLL.iframes;
+    p.st = 'roll'; p.dx = Math.sin(a); p.dz = Math.cos(a); p.yaw = a; p.inv = ROLL.iframes; p.rolled = true;
   } else {
     const a = toBoss(); p.st = 'hop'; p.dx = -Math.sin(a); p.dz = -Math.cos(a); p.yaw = a;
   }
@@ -276,6 +284,12 @@ function beginRoll() {
 function beginSwing() {
   const p = player; p.st = 'swing'; p.t = 0; p.hit = false; p.sw = SWINGS[p.combo % 3]; p.combo++; p.whoosh = false;
 }
+function beginRollSwing() { // the next tap carries on with the backhand
+  const p = player; p.buf = null; p.st = 'swing'; p.rollT = p.t; p.t = 0; p.hit = false; p.sw = ROLL_SWING; p.combo = 1; p.whoosh = false;
+}
+const ROLL_TIME = ROLL.iframes + ROLL.recover;
+const rollSpeed = t => Z.roll / ROLL_TIME * 2.1 * Math.pow(1 - Math.min(1, t / ROLL_TIME), 1.1);
+function rollSpin(t) { const u = Math.min(1, t / (ROLL.iframes + .05)); return u * (2 - u) * .35 + u * .65; }
 function beginDrink() { const p = player; if (!p.flasks) return; p.st = 'drink'; p.t = 0; p.drank = p.tossed = false; snd.crack();
   if (p.flasks === FLASKS && boss.st !== 'stun') later(.9, () => { if (player.st !== 'dead' && boss.st !== 'dead') bark('b', pick(CAN_REMARKS)); }); else if (Math.random() < .6) bark('a', pick(ARNY_DRINKS)); boss.greed = true; }
 function act() { // start whatever is buffered
@@ -286,10 +300,11 @@ function act() { // start whatever is buffered
   return true;
 }
 
-function hurtPlayer(dmg, fx, fz) {
+function hurtPlayer(dmg, fx, fz, must) { // `must`: only a jump avoids it, so a roll's invincibility does not count
   const p = player;
-  if (p.inv > 0 || p.st === 'dead') return false;
-  p.hp -= dmg * (boss.def.power || 1); p.st = 'hurt'; p.t = 0; p.inv = .5; p.combo = 0; p.buf = null;
+  if (p.inv > 0 && !(must && p.rolled) || p.st === 'dead') return false;
+  p.rolled = false;
+  p.hp -= dmg * (boss.def.power || 1); p.st = 'hurt'; p.t = 0; p.inv = .5; p.combo = 0; p.buf = p.next = null;
   const d = Math.hypot(p.x - fx, p.z - fz) || 1; p.dx = (p.x - fx) / d; p.dz = (p.z - fz) / d;
   shake = .35; freeze = .035; snd.hurt(); buzz(60); burst(p.x, 1.1, p.z, 9, 0xc2262e, 2.6);
   if (p.hp <= 0) { p.hp = 0; p.st = 'dead'; endT = 2.2; snd.end(); }
@@ -299,7 +314,7 @@ function hurtPlayer(dmg, fx, fz) {
 function stepPlayer(dt) {
   const p = player, px = p.x, pz = p.z, r = p.rig, m = Math.min(1, Math.hypot(stick.x, stick.y));
   p.t += dt; p.inv = Math.max(0, p.inv - dt);
-  if (p.buf && (p.bufT -= dt) <= 0) p.buf = null;
+  if (p.buf && !(p.st === 'roll' && p.buf === 'swing') && (p.bufT -= dt) <= 0) p.buf = p.next = null; // an attack pressed anywhere in a roll is kept
   let speed = 0, spin = 0;
   if (rollBtn.down) rollBtn.t += dt;
 
@@ -318,23 +333,25 @@ function stepPlayer(dt) {
     }
   }
   if (p.st === 'roll') {
-    const full = ROLL.iframes + ROLL.recover, u = Math.min(1, p.t / full), v = Z.roll / full * 2.1 * Math.pow(1 - u, 1.1);
+    const v = rollSpeed(p.t);
     p.x += p.dx * v * dt; p.z += p.dz * v * dt;
-    spin = Math.min(1, p.t / (ROLL.iframes + .05)); spin = spin * (2 - spin) * .35 + spin * .65;
+    spin = rollSpin(p.t);
     r.pose(p.t < ROLL.iframes - .06 ? P.tuck : P.idle, p.t < ROLL.iframes - .06 ? 26 : 11);
-    if (u >= 1) { p.st = 'move'; p.t = 0; act(); }
+    if (p.buf === 'swing' && p.t >= ROLL_SWING.from) beginRollSwing();
+    else if (p.t >= ROLL_TIME) { p.st = 'move'; p.t = 0; act(); }
   } else if (p.st === 'hop') {
     const u = p.t / STEP_BACK.time, v = Z.hop / STEP_BACK.time * 2 * Math.max(0, 1 - u);
     p.x += p.dx * v * dt; p.z += p.dz * v * dt; r.pose(P.crouched || (P.crouched = { torso_x: .45, rL_x: -.7, lL_x: .3, rK_x: .9, lK_x: .5, rS_x: .3, lS_x: -.5, y: -.12 }), 20);
     if (u >= 1) { p.st = 'move'; p.t = 0; act(); }
   } else if (p.st === 'swing') {
     const s = p.sw, d = distTo() - boss.rig.r;
+    if (s.rolling) { const t = p.rollT + p.t; spin = rollSpin(t); if (p.t < s.w) { const v = rollSpeed(t); p.x += p.dx * v * dt; p.z += p.dz * v * dt; } }
     if (p.t < s.w) { p.yaw += wrap(toBoss() - p.yaw) * damp(16, dt); r.pose(P[s.p[0]], 20); }
     else {
       if (!p.whoosh) { p.whoosh = true; snd.swing(); }
       r.pose(P[s.p[1]], 32);
       if (p.t < s.w + s.a) {
-        if (d > Z.stop) { const v = Math.min(9, (d - Z.stop + .05) / .1); p.x += Math.sin(p.yaw) * v * dt; p.z += Math.cos(p.yaw) * v * dt; }
+        if (d > Z.stop) { const v = Math.min(s.rolling ? 17 : 9, (d - Z.stop + .05) / .1); p.x += Math.sin(p.yaw) * v * dt; p.z += Math.cos(p.yaw) * v * dt; }
         if (!p.hit && d < Z.reach && boss.st !== 'dead' && boss.y - p.y < 1.2 && Math.abs(wrap(toBoss() - p.yaw)) < 1.1) { p.hit = true; hitBoss(s.dmg); }
       } else if (p.t > s.w + s.a + s.r * .3 && p.buf && p.buf !== 'drink') { p.st = 'move'; if (!act()) p.st = 'swing'; }
     }
@@ -425,7 +442,8 @@ function pickMove() {
 }
 function beginStrike(i) { const b = boss; b.st = 'atk'; b.i = i; b.t = 0; b.s = b.mv.s[i]; b.hit = b.fired = false; b.jump = null; b.tick = 0; }
 function lands(s, from = boss) { // is the player inside this strike right now?
-  if (s.low && player.y > .4) return false;
+  if ((s.low || s.floor) && player.y > .4) return false;
+  if (s.floor) return true;
   if (from.y - player.y > 1.6) return false;
   const d = Math.hypot(player.x - from.x, player.z - from.z), a = Math.abs(wrap(Math.atan2(player.x - from.x, player.z - from.z) - from.yaw));
   if (s.blast) return d < s.blast;
@@ -475,7 +493,7 @@ function stepBoss(dt) {
         const v = s.go / s.a; if (s.go < 0 || s.a > .4 || d > r.r + .95) { b.x += Math.sin(b.yaw) * v * dt; b.z += Math.cos(b.yaw) * v * dt; }
         if (s.a > .4) speed = v * .5;
       }
-      if (!b.hit && (s.rng || s.blast) && lands(s)) b.hit = hurtPlayer(s.dmg, b.x, b.z);
+      if (!b.hit && (s.rng || s.blast || s.floor) && lands(s)) b.hit = hurtPlayer(s.dmg, b.x, b.z, s.must);
     } else {
       if (s.ground) { height = 0; fall = 14; }
       r.pose(S[s.p[1]], 12); if (t > s.w + s.a + s.r * .55) r.pose(idle, 6);
@@ -489,11 +507,28 @@ function stepBoss(dt) {
     height = 0; fall = 12; ray.on = ray.m.visible = false; r.pose(S.kneel, 10); if (b.t > 2.6) { b.st = 'rest'; b.t = .4; }
   } else if (b.st === 'dead') { height = 0; fall = 8; r.pose(b.gone ? S.dead : S.kneel, 4); }
   if (fall) b.y += (height - b.y) * damp(fall, dt);
-  confine(b, ARENA);
+  confine(b, ARENA); warnJump(b);
   r.root.position.set(b.x, b.y, b.z); r.root.rotation.y = b.yaw + spin * Math.PI * 2; r.shadow.position.set(b.x, .09, b.z);
   r.update(dt); stride(b, r, speed, 1.5, dt); sway(r, speed, dt); b.trailOn = trail;
   if (b.lagWait > 0) b.lagWait -= dt; else b.lag += (b.hp - b.lag) * damp(4, dt);
   if (b.ghost) stepGhost(dt, trail);
+}
+let jumpLit = false;
+function jumpDue(b, s) { // seconds until a jump-only attack reaches Arny
+  const gap = r => (distTo() - r) / 13; let t = 9;
+  for (const o of rings) if (o.on && o.must && !o.hit) { const g = (Math.hypot(player.x - o.x, player.z - o.z) - o.r) / 13; if (g > -.03) t = Math.min(t, g); }
+  if (s) { const left = s.w - b.t + (s.beam ? s.a / 2 : s.ring ? gap(b.rig.r) : 0); if (left > 0 && !(s.ring && b.fired)) t = Math.min(t, left); }
+  return t;
+}
+function warnJump(b) { // blue light gathers under the boss; the Jump button lights up when it is time to press it
+  const s = b.st === 'atk' && b.s.must ? b.s : null, on = !!s && b.t < s.w + s.a, u = on ? Math.min(1, b.t / s.w) : 0;
+  omen.fill.visible = omen.hoop.visible = on;
+  const lit = b.st !== 'dead' && jumpDue(b, s) < .5; if (lit !== jumpLit) { jumpLit = lit; $('bJump').classList.toggle('now', lit); }
+  if (s && b.warned !== s) { snd.omen(); if (!b.told) { b.told = true; say('Jump it. A roll will not save you.', 2000); } } b.warned = s;
+  if (!on) return;
+  const R = s.floor ? ARENA + 1 : b.rig.r + 2, x = s.floor ? 0 : b.x, z = s.floor ? 0 : b.z;
+  omen.hoop.position.set(x, .13, z); omen.hoop.scale.setScalar(R); omen.fill.position.set(x, .12, z); omen.fill.scale.setScalar(Math.max(.01, R * u));
+  omen.fill.material.opacity = b.t < s.w ? .15 + .3 * u : .85;
 }
 function stepGhost(dt, live) { // his past self repeats everything, one breath later
   const b = boss, g = b.ghost, now = (b.age = (b.age || 0) + dt);
@@ -506,7 +541,7 @@ function stepGhost(dt, live) { // his past self repeats everything, one breath l
   g.was = h.s;
 }
 function aimRay(s, u, power) {
-  const b = boss, a = b.yaw + (u - .5) * 2.5 * s.beam, len = 22; ray.on = power === 1; ray.yaw = a;
+  const b = boss, a = (s.must ? Math.atan2(player.x - b.x, player.z - b.z) : b.yaw) + (u - .5) * 2.5 * s.beam, len = 22; ray.turn = ray.on ? Math.abs((u - ray.u) * 2.5 * s.beam) : 0; ray.u = u; ray.on = power === 1; ray.yaw = a; ray.m.material.color.set(s.must ? JUMP_ONLY : 0xe9d4ff);
   ray.m.visible = true; ray.m.material.opacity = power * .85; ray.m.scale.set(power === 1 ? .28 : .07, power === 1 ? .28 : .05, len);
   ray.both = s.arms === 2; const mid = ray.both ? 0 : len / 2; if (ray.both) ray.m.scale.z = len * 2;
   ray.m.position.set(b.x + Math.sin(a) * mid, .42, b.z + Math.cos(a) * mid); ray.m.rotation.y = a;
@@ -559,7 +594,7 @@ function launch(s) {
   if (s.rng || s.blast) { snd.foe(); if (s.a < .45) slash(b, s, SHOW[b.def.id].glow); }
   if (s.quake || s.ring) { stage.seal = .7; sparkAt(b.x + Math.sin(a) * 2, .5, b.z + Math.cos(a) * 2, 4.5, SHOW[b.def.id].glow); }
   if (s.quake) { snd.quake(); shake = Math.max(shake, .22); burst(b.x + Math.sin(a) * 2, .2, b.z + Math.cos(a) * 2, 12, b.def.stone, 2.8); }
-  if (s.ring) { const o = rings.find(q => !q.on) || rings[0]; Object.assign(o, { on: true, x: b.x, z: b.z, r: s.blast || s.rng || 3, dmg: s.dmg * .8, hit: false }); o.m.visible = true; }
+  if (s.ring) { const o = rings.find(q => !q.on) || rings[0]; Object.assign(o, { on: true, x: b.x, z: b.z, r: s.must ? b.rig.r : s.blast || s.rng || 3, dmg: s.dmg * .8, hit: false, must: s.must }); o.m.visible = true; o.m.material.color.set(s.must ? JUMP_ONLY : 0xffe2b0); }
 }
 function toss() { // empties stay on the battlefield
   const p = player, o = cans.find(c => !c.live) || cans[0], a = p.yaw + 1.9;
@@ -574,8 +609,8 @@ function stepHazards(dt) {
   const p = player; let slow = 1;
   if (pending.length) { const go = []; pending = pending.filter(q => (q.t -= dt) > 0 || (go.push(q), false)); go.forEach(q => q.fn()); }
   for (const o of rings) if (o.on) {
-    o.r += 13 * dt; o.m.position.set(o.x, .22, o.z); o.m.scale.set(o.r, .45, o.r); o.m.material.opacity = Math.max(0, .8 * (1 - o.r / 26));
-    if (!o.hit && p.y < .4 && Math.abs(Math.hypot(p.x - o.x, p.z - o.z) - o.r) < .38) o.hit = hurtPlayer(o.dmg, o.x, o.z);
+    o.r += 13 * dt; o.m.position.set(o.x, .22, o.z); o.m.scale.set(o.r, o.must ? .6 : .45, o.r); o.m.material.opacity = Math.max(0, .8 * (1 - o.r / 26));
+    if (!o.hit && p.y < .4 && Math.abs(Math.hypot(p.x - o.x, p.z - o.z) - o.r) < .38) o.hit = hurtPlayer(o.dmg, o.x, o.z, o.must);
     if (o.r > 25) o.on = o.m.visible = false;
   }
   for (const o of bolts) if (o.on) {
@@ -601,7 +636,8 @@ function stepHazards(dt) {
   p.slow = slow;
   if (ray.on) { // shin-high: jump it, or roll into it
     const dx = p.x - boss.x, dz = p.z - boss.z, along = dx * Math.sin(ray.yaw) + dz * Math.cos(ray.yaw), off = Math.abs(dx * Math.cos(ray.yaw) - dz * Math.sin(ray.yaw));
-    if ((along > 0 || ray.both) && off < .38 && p.y < .45 && !boss.hit) boss.hit = hurtPlayer(boss.s.dmg, boss.x, boss.z);
+    const wide = Math.max(.38, Math.abs(ray.turn * along) * .55); // far out, a fast ray covers more than its width in one step
+    if ((along > 0 || ray.both) && off < wide && p.y < .45 && !boss.hit) boss.hit = hurtPlayer(boss.s.dmg, boss.x, boss.z, boss.s.must);
   }
   if (chain.on) {
     chain.t += dt; const c = chain, L = c.t < .42 ? Math.min(12, c.t * 30) : 12 * (1 - (c.t - .42) / .25), s = Math.sin(c.yaw), k = Math.cos(c.yaw), l = Math.max(.1, L);
@@ -746,7 +782,7 @@ function layStage() { // stand both of them still, facing each other
 function home() {
   music.stop(.6); mode = 'home'; for (const id of ['hud', 'pz', 'end', 'talk', 'book', 'film']) $(id).hidden = true; $('home').hidden = false; const at = nextUp();
   $('dN').classList.toggle('on', !save.hard); $('dH').classList.toggle('on', save.hard);
-  $('tip').textContent = save.hard ? 'Arny is smaller, bosses never stagger, and they all know more attacks.' : 'Roll through swings. Jump shockwaves and low sweeps. Attack in the air to plunge.';
+  $('tip').textContent = save.hard ? 'Arny is smaller, bosses never stagger, and they all know more attacks. Blue still means jump.' : 'Roll through swings. Attack mid-roll to come up swinging. When it glows blue, only a jump will save you.';
   $('list').innerHTML = BOSSES.map((b, i) => `<button class="row" data-i="${i}" ${open(i) ? '' : 'disabled'}><span>${open(i) ? b.name : 'A keeper further on'}</span><small>${beaten()[b.id] ? 'Defeated' : open(i) ? 'Fight' : 'Locked'}</small></button>`).join('');
   const el = $('list').children[at]; $('list').scrollTop = Math.max(0, el.offsetTop - $('list').offsetTop - 56);
   $('oF').textContent = save.fps === 60 ? '60 fps' : '30 fps, cooler'; $('oM').textContent = 'Music ' + (save.music ? 'on' : 'off'); $('oS').textContent = 'Sound ' + (save.sound ? 'on' : 'off'); $('oV').textContent = 'Vibration ' + (save.buzz ? 'on' : 'off');
@@ -811,8 +847,8 @@ const btns = [['bAtk', 'swing'], ['bRoll', 'roll'], ['bHeal', 'drink'], ['bJump'
 function restStick() { place($('base'), 118, innerHeight - 112); place($('knob'), 118, innerHeight - 112); }
 function place(el, x, y) { el.style.transform = `translate(${x}px,${y}px)`; }
 function clearInput() { stick.id = null; stick.x = stick.y = 0; rollBtn.down = false; rollBtn.id = null; for (const k in held) delete held[k]; btns.forEach(b => $(b[0]).classList.remove('on')); restStick(); }
-function press(a) { if (a === 'roll') { rollBtn.down = true; rollBtn.t = 0; } else queue(a); }
-function release(a) { if (a === 'roll' && rollBtn.down) { rollBtn.down = false; if (rollBtn.t <= HOLD_TO_SPRINT) queue('roll'); } }
+function press(a) { if (a === 'roll') { rollBtn.down = true; rollBtn.t = 0; } queue(a); }
+function release(a) { if (a === 'roll') rollBtn.down = false; }
 addEventListener('pointerdown', e => {
   wakeAudio(); if (mode !== 'fight' || e.target.id === 'pause') return;
   if (e.clientX < innerWidth * .45) {

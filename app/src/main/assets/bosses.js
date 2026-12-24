@@ -235,6 +235,27 @@ BOSSES.push(
     phase2: [{ id: 'court', near: 0, far: 30, wt: 5, s: [
         { w: .35, a: .02, r: .05, p: ['cross', 'open'], blink: 7 }, { w: .8, a: .1, r: .3, p: ['command', 'down'], dmg: 24, marks: { how: 'chase', n: 6, gap: .32, r: 1.35, wait: .7 } }, { w: 1.6, a: 1.2, r: .3, p: ['right', 'left'], dmg: 26, beam: 1 }, { w: .7, a: 1.2, r: 1.1, p: ['left', 'right'], dmg: 26, beam: -1 }] }],
   });
+
+/* Attacks that only a jump avoids: `must` ignores a roll's invincibility and paints the attack blue.
+   They cover the whole arena, so there is no walking out of them either. `floor` strikes everyone standing on the ground.
+   Leave at least .9 s between two of them: a jump lasts .79 s. */
+const JUMPS = {
+  orm: { moves: [{ id: 'faultline', near: 0, far: 30, wt: 3, s: [{ w: 1.2, a: .14, r: 1.1, p: ['up', 'down'], dmg: 32, ring: 1, quake: 1, must: 1 }] }] },
+  brannoch: { moves: [{ id: 'knell', near: 0, far: 30, wt: 3, s: [
+    { w: 1.15, a: .12, r: .3, p: ['up', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }, { w: .85, a: .12, r: 1, p: ['up', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }] }] },
+  gorrum: {
+    moves: [{ id: 'tremor', near: 0, far: 30, wt: 3, s: [{ w: 1.35, a: .1, r: 1.2, p: ['fists', 'pound'], dmg: 28, floor: 1, quake: 1, must: 1 }] }],
+    phase2: [{ id: 'aftershock', near: 0, far: 30, wt: 3, s: [
+      { w: 1.3, a: .1, r: .15, p: ['stompA', 'pound'], dmg: 24, floor: 1, quake: 1, must: 1 }, { w: .95, a: .1, r: .15, p: ['stompA', 'pound'], dmg: 24, floor: 1, quake: 1, must: 1 }, { w: 1.2, a: .1, r: 1.3, p: ['fists', 'pound'], dmg: 28, floor: 1, quake: 1, must: 1 }] }] },
+  halvard: { moves: [{ id: 'hemline', near: 0, far: 30, wt: 3, s: [{ w: 1, a: .3, r: .95, p: ['lowR', 'lowL'], dmg: 30, ring: 1, spin: 1, must: 1 }] }] },
+  dreg: { moves: [{ id: 'skippingrope', near: 0, far: 30, wt: 4, s: [ // his chain goes right round, three times
+    { w: 1, a: 1.15, r: .05, p: ['lowR', 'whirl'], dmg: 24, beam: 2.513, spin: 1, must: 1 }, { w: .3, a: 1.05, r: .05, p: ['whirl', 'whirl'], dmg: 24, beam: 2.513, spin: 1, must: 1 }, { w: .3, a: 1.05, r: 1.2, p: ['whirl', 'whirl'], dmg: 24, beam: 2.513, spin: 1, must: 1 }] }] },
+  king: { moves: [{ id: 'edict', near: 0, far: 30, wt: 3, s: [
+    { w: 1.1, a: 1.1, r: .2, p: ['right', 'left'], dmg: 28, beam: 1.3, must: 1 }, { w: .6, a: 1, r: .9, p: ['left', 'right'], dmg: 28, beam: -1.3, must: 1 }] }] },
+  sevrin: { moves: [{ id: 'lasttide', near: 0, far: 30, wt: 3, s: [
+    { w: 1.1, a: .12, r: .15, p: ['sky', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }, { w: .8, a: .12, r: .15, p: ['sky', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }, { w: 1.25, a: .12, r: 1.1, p: ['sky', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }] }] },
+};
+for (const b of BOSSES) { const j = JUMPS[b.id]; if (j) { b.moves.push(...j.moves); b.phase2.push(...(j.phase2 || [])); } }
 P.crouched = { torso_x: .45, rL_x: -.7, lL_x: .3, rK_x: .9, lK_x: .5, rS_x: .3, lS_x: -.5, y: -.12 };
 const ORDER = ['orm', 'brannoch', 'ysgrim', 'vessa', 'aun', 'gorrum', 'morwen', 'halvard', 'ixil', 'dreg', 'king', 'sevrin'];
 BOSSES.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
