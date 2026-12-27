@@ -238,22 +238,44 @@ BOSSES.push(
 
 /* Attacks that only a jump avoids: `must` ignores a roll's invincibility and paints the attack blue.
    They cover the whole arena, so there is no walking out of them either. `floor` strikes everyone standing on the ground.
-   Leave at least .9 s between two of them: a jump lasts .79 s. */
+   With `arms: 2` and `beam: 3.4` a ray comes round three times. `every` with `ring` sends one wave after another.
+   Leave at least .9 s between two of them: a jump lasts .79 s. A wave takes time to cross the arena, so put a `floor` before it, not after. */
 const JUMPS = {
-  orm: { moves: [{ id: 'faultline', near: 0, far: 30, wt: 3, s: [{ w: 1.2, a: .14, r: 1.1, p: ['up', 'down'], dmg: 32, ring: 1, quake: 1, must: 1 }] }] },
+  orm: {
+    moves: [{ id: 'faultline', near: 0, far: 30, wt: 3, s: [{ w: 1.2, a: .14, r: 1.1, p: ['up', 'down'], dmg: 32, ring: 1, quake: 1, must: 1 }] }],
+    phase2: [{ id: 'twofaults', near: 0, far: 30, wt: 3, s: [ // the second one is held back
+      { w: 1.05, a: .14, r: .2, p: ['up', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }, { w: 1.5, a: .14, r: 1.1, p: ['up', 'down'], dmg: 32, ring: 1, quake: 1, must: 1 }] }] },
+  ysgrim: { moves: [{ id: 'puddles', near: 0, far: 30, wt: 3, s: [ // three bounds, a wave from each landing
+    { w: 1.1, a: .14, r: .15, p: ['crouch', 'slam'], dmg: 28, leap: .55, ring: 1, quake: 1, must: 1 }, { w: .95, a: .14, r: .15, p: ['crouch', 'slam'], dmg: 28, leap: .5, ring: 1, quake: 1, must: 1 }, { w: .95, a: .14, r: 1.1, p: ['crouch', 'slam'], dmg: 30, leap: .5, ring: 1, quake: 1, must: 1 }] }] },
+  vessa: { moves: [{ id: 'tripvine', near: 0, far: 30, wt: 3, s: [ // a vine whipped low, there and back
+    { w: 1, a: .8, r: .1, p: ['lowR', 'lowL'], dmg: 22, beam: 1.3, must: 1 }, { w: .55, a: .8, r: .9, p: ['lowL', 'lowR'], dmg: 22, beam: -1.3, must: 1 }] }] },
+  aun: { moves: [{ id: 'clockhands', near: 0, far: 30, wt: 3, s: [{ w: 1.1, a: 2.9, r: 1.2, p: ['sky', 'open'], dmg: 28, beam: 3.4, arms: 2, must: 1 }] }] },
+  morwen: { moves: [{ id: 'wingbeats', near: 0, far: 30, wt: 3, s: [{ w: 1.15, a: 2.05, r: 1.4, p: ['sky', 'cross'], dmg: 26, ring: 1, every: .98, ground: 1, must: 1 }] }] },
+  ixil: { moves: [{ id: 'plucked', near: 0, far: 30, wt: 3, s: [ // down from the ceiling, then the whole web hums
+    { w: 1.9, a: .15, r: .2, p: ['crouch', 'slam'], dmg: 28, leap: 1.4, high: 9, ring: 1, quake: 1, must: 1 }, { w: 1, a: .1, r: 1.1, p: ['rear', 'slam'], dmg: 26, floor: 1, quake: 1, must: 1 }] }] },
   brannoch: { moves: [{ id: 'knell', near: 0, far: 30, wt: 3, s: [
-    { w: 1.15, a: .12, r: .3, p: ['up', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }, { w: .85, a: .12, r: 1, p: ['up', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }] }] },
+    { w: 1.15, a: .12, r: .3, p: ['up', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }, { w: .85, a: .12, r: 1, p: ['up', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }] }],
+    phase2: [{ id: 'belfry', near: 0, far: 30, wt: 3, s: [
+      { w: 1.5, a: .14, r: .2, p: ['fists', 'pound'], dmg: 30, leap: .9, high: 5, ring: 1, quake: 1, must: 1 }, { w: .9, a: .12, r: 1.1, p: ['up', 'down'], dmg: 28, ring: 1, quake: 1, must: 1 }] }] },
   gorrum: {
     moves: [{ id: 'tremor', near: 0, far: 30, wt: 3, s: [{ w: 1.35, a: .1, r: 1.2, p: ['fists', 'pound'], dmg: 28, floor: 1, quake: 1, must: 1 }] }],
     phase2: [{ id: 'aftershock', near: 0, far: 30, wt: 3, s: [
       { w: 1.3, a: .1, r: .15, p: ['stompA', 'pound'], dmg: 24, floor: 1, quake: 1, must: 1 }, { w: .95, a: .1, r: .15, p: ['stompA', 'pound'], dmg: 24, floor: 1, quake: 1, must: 1 }, { w: 1.2, a: .1, r: 1.3, p: ['fists', 'pound'], dmg: 28, floor: 1, quake: 1, must: 1 }] }] },
-  halvard: { moves: [{ id: 'hemline', near: 0, far: 30, wt: 3, s: [{ w: 1, a: .3, r: .95, p: ['lowR', 'lowL'], dmg: 30, ring: 1, spin: 1, must: 1 }] }] },
+  halvard: { moves: [{ id: 'hemline', near: 0, far: 30, wt: 3, s: [{ w: 1, a: .3, r: .95, p: ['lowR', 'lowL'], dmg: 30, ring: 1, spin: 1, must: 1 }] }],
+    phase2: [{ id: 'coda', near: 0, far: 30, wt: 3, s: [ // roll, jump, roll
+      { w: .6, a: .2, r: .25, p: ['back', 'stab'], rng: 3.1, half: .45, dmg: 22, go: 5 }, { w: .95, a: .3, r: .2, p: ['lowR', 'lowL'], dmg: 28, ring: 1, spin: 1, must: 1 }, { w: .8, a: .2, r: 1, p: ['back', 'stab'], rng: 3.1, half: .45, dmg: 28, go: 5 }] }] },
   dreg: { moves: [{ id: 'skippingrope', near: 0, far: 30, wt: 4, s: [ // his chain goes right round, three times
-    { w: 1, a: 1.15, r: .05, p: ['lowR', 'whirl'], dmg: 24, beam: 2.513, spin: 1, must: 1 }, { w: .3, a: 1.05, r: .05, p: ['whirl', 'whirl'], dmg: 24, beam: 2.513, spin: 1, must: 1 }, { w: .3, a: 1.05, r: 1.2, p: ['whirl', 'whirl'], dmg: 24, beam: 2.513, spin: 1, must: 1 }] }] },
+    { w: 1, a: 1.15, r: .05, p: ['lowR', 'whirl'], dmg: 24, beam: 2.513, spin: 1, must: 1 }, { w: .3, a: 1.05, r: .05, p: ['whirl', 'whirl'], dmg: 24, beam: 2.513, spin: 1, must: 1 }, { w: .3, a: 1.05, r: 1.2, p: ['whirl', 'whirl'], dmg: 24, beam: 2.513, spin: 1, must: 1 }] }],
+    phase2: [{ id: 'plumbline', near: 0, far: 14, wt: 4, s: [ // hauled in, then the ground goes
+      { w: .75, a: .5, r: .05, p: ['back', 'stab'], hook: 1, dmg: 12 }, { w: 1, a: .1, r: .2, p: ['fists', 'pound'], dmg: 28, floor: 1, quake: 1, must: 1 }, { w: 1, a: .14, r: 1.2, p: ['up', 'down'], dmg: 28, ring: 1, quake: 1, must: 1 }] }] },
   king: { moves: [{ id: 'edict', near: 0, far: 30, wt: 3, s: [
-    { w: 1.1, a: 1.1, r: .2, p: ['right', 'left'], dmg: 28, beam: 1.3, must: 1 }, { w: .6, a: 1, r: .9, p: ['left', 'right'], dmg: 28, beam: -1.3, must: 1 }] }] },
+    { w: 1.1, a: 1.1, r: .2, p: ['right', 'left'], dmg: 28, beam: 1.3, must: 1 }, { w: .6, a: 1, r: .9, p: ['left', 'right'], dmg: 28, beam: -1.3, must: 1 }] }],
+    phase2: [{ id: 'kneel', near: 0, far: 30, wt: 4, s: [
+      { w: .35, a: .02, r: .05, p: ['cross', 'open'], blink: 7 }, { w: 1.1, a: .1, r: .2, p: ['command', 'down'], dmg: 28, floor: 1, quake: 1, must: 1 }, { w: 1, a: 2.9, r: 1, p: ['right', 'left'], dmg: 26, beam: 3.4, arms: 2, must: 1 }] }] },
   sevrin: { moves: [{ id: 'lasttide', near: 0, far: 30, wt: 3, s: [
-    { w: 1.1, a: .12, r: .15, p: ['sky', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }, { w: .8, a: .12, r: .15, p: ['sky', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }, { w: 1.25, a: .12, r: 1.1, p: ['sky', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }] }] },
+    { w: 1.1, a: .12, r: .15, p: ['sky', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }, { w: .8, a: .12, r: .15, p: ['sky', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }, { w: 1.25, a: .12, r: 1.1, p: ['sky', 'down'], dmg: 30, ring: 1, quake: 1, must: 1 }] }],
+    phase2: [{ id: 'firewalk', near: 0, far: 30, wt: 4, s: [
+      { w: .35, a: .02, r: .05, p: ['cross', 'open'], blink: 1 }, { w: .95, a: .12, r: .1, p: ['sky', 'down'], dmg: 28, ring: 1, quake: 1, must: 1 }, { w: .35, a: .02, r: .05, p: ['cross', 'open'], blink: 1 }, { w: .95, a: .12, r: .1, p: ['sky', 'down'], dmg: 28, ring: 1, quake: 1, must: 1 }, { w: 1.2, a: .1, r: 1.1, p: ['sky', 'down'], dmg: 30, floor: 1, quake: 1, must: 1 }] }] },
 };
 for (const b of BOSSES) { const j = JUMPS[b.id]; if (j) { b.moves.push(...j.moves); b.phase2.push(...(j.phase2 || [])); } }
 P.crouched = { torso_x: .45, rL_x: -.7, lL_x: .3, rK_x: .9, lK_x: .5, rS_x: .3, lS_x: -.5, y: -.12 };

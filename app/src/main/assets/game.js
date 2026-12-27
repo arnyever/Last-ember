@@ -513,18 +513,10 @@ function stepBoss(dt) {
   if (b.lagWait > 0) b.lagWait -= dt; else b.lag += (b.hp - b.lag) * damp(4, dt);
   if (b.ghost) stepGhost(dt, trail);
 }
-let jumpLit = false;
-function jumpDue(b, s) { // seconds until a jump-only attack reaches Arny
-  const gap = r => (distTo() - r) / 13; let t = 9;
-  for (const o of rings) if (o.on && o.must && !o.hit) { const g = (Math.hypot(player.x - o.x, player.z - o.z) - o.r) / 13; if (g > -.03) t = Math.min(t, g); }
-  if (s) { const left = s.w - b.t + (s.beam ? s.a / 2 : s.ring ? gap(b.rig.r) : 0); if (left > 0 && !(s.ring && b.fired)) t = Math.min(t, left); }
-  return t;
-}
-function warnJump(b) { // blue light gathers under the boss; the Jump button lights up when it is time to press it
+function warnJump(b) { // blue light gathers under the boss; what it means is for the player to work out
   const s = b.st === 'atk' && b.s.must ? b.s : null, on = !!s && b.t < s.w + s.a, u = on ? Math.min(1, b.t / s.w) : 0;
   omen.fill.visible = omen.hoop.visible = on;
-  const lit = b.st !== 'dead' && jumpDue(b, s) < .5; if (lit !== jumpLit) { jumpLit = lit; $('bJump').classList.toggle('now', lit); }
-  if (s && b.warned !== s) { snd.omen(); if (!b.told) { b.told = true; say('Jump it. A roll will not save you.', 2000); } } b.warned = s;
+  if (s && b.warned !== s) snd.omen(); b.warned = s;
   if (!on) return;
   const R = s.floor ? ARENA + 1 : b.rig.r + 2, x = s.floor ? 0 : b.x, z = s.floor ? 0 : b.z;
   omen.hoop.position.set(x, .13, z); omen.hoop.scale.setScalar(R); omen.fill.position.set(x, .12, z); omen.fill.scale.setScalar(Math.max(.01, R * u));
@@ -774,7 +766,7 @@ function talkCam(dt) { // plain cuts between speakers, with a slow push in
   cam.position.set(o.x + s * far + k * side * far * .45, e * .98 + .1, o.z + k * far - s * side * far * .45); cam.lookAt(o.x, e * .84, o.z);
 }
 function enter(i) { startFight(i); layStage(); music.play('m_' + BOSSES[i].id, { hush: true, level: .5 }); talk(LORE[BOSSES[i].id].intro, () => { mode = 'fight'; music.hush(false); music.volume(.8); $('hud').hidden = false; camYaw = toBoss(); wake(); }); }
-function refight(i) { startFight(i); music.stop(.2); music.play('m_' + BOSSES[i].id, { level: .8 }); } // retries go straight back in, music from the top
+function refight(i) { music.stop(.2); enter(i); } // every attempt opens with the meeting, music from the top; Skip is always there
 function layStage() { // stand both of them still, facing each other
   player.z = -3.2; boss.z = 3.4; boss.y = 0;
   for (const [o, p] of [[player, P.idle], [boss, (boss.rig.beast ? Q : P)[boss.def.idle || 'idle']]]) { o.rig.pose(p, 99); for (let k = 0; k < 4; k++) o.rig.update(.1); o.rig.root.position.set(o.x, 0, o.z); o.rig.root.rotation.y = o.yaw; o.rig.shadow.position.set(o.x, .1, o.z); }
@@ -782,7 +774,7 @@ function layStage() { // stand both of them still, facing each other
 function home() {
   music.stop(.6); mode = 'home'; for (const id of ['hud', 'pz', 'end', 'talk', 'book', 'film']) $(id).hidden = true; $('home').hidden = false; const at = nextUp();
   $('dN').classList.toggle('on', !save.hard); $('dH').classList.toggle('on', save.hard);
-  $('tip').textContent = save.hard ? 'Arny is smaller, bosses never stagger, and they all know more attacks. Blue still means jump.' : 'Roll through swings. Attack mid-roll to come up swinging. When it glows blue, only a jump will save you.';
+  $('tip').textContent = save.hard ? 'Arny is smaller, bosses never stagger, and they all know more attacks.' : 'Roll through swings. Jump shockwaves and low sweeps. Attack in the air to plunge, or mid-roll to come up swinging.';
   $('list').innerHTML = BOSSES.map((b, i) => `<button class="row" data-i="${i}" ${open(i) ? '' : 'disabled'}><span>${open(i) ? b.name : 'A keeper further on'}</span><small>${beaten()[b.id] ? 'Defeated' : open(i) ? 'Fight' : 'Locked'}</small></button>`).join('');
   const el = $('list').children[at]; $('list').scrollTop = Math.max(0, el.offsetTop - $('list').offsetTop - 56);
   $('oF').textContent = save.fps === 60 ? '60 fps' : '30 fps, cooler'; $('oM').textContent = 'Music ' + (save.music ? 'on' : 'off'); $('oS').textContent = 'Sound ' + (save.sound ? 'on' : 'off'); $('oV').textContent = 'Vibration ' + (save.buzz ? 'on' : 'off');

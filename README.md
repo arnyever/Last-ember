@@ -6,7 +6,7 @@ Twelve boss fights with a permanent lock-on, a timed roll and a jump. Arny, a dr
 - **Attack** any time in a roll: he comes out of the tumble already swinging (`ROLL_SWING` in `game.js`).
 - Hold **Roll**: sprint. Tap it with the stick centred: a hop back with no invincibility.
 - **Jump** clears shockwaves, rays and low sweeps. Attack in the air to plunge.
-- **Blue** attacks can only be jumped; rolling through them does not work. Seven bosses have them (`JUMPS` in `bosses.js`).
+- **Blue** attacks can only be jumped; rolling through them does not work. Every boss has them, and the game never says so (`JUMPS` in `bosses.js`).
 
 The game is in `app/src/main/assets`: `game.js` has the tuning numbers at the top, `bosses.js` has the bosses, `lore.js` has every line of dialogue and the voices, `rig.js` has the models. Open `index.html` in a desktop browser to try it (WASD, Space, J attack, K beer, L jump).
 
